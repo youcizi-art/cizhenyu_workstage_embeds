@@ -1,0 +1,19 @@
+{
+  "name": "@cizhenyu/workbench-embeds",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "磁帧鱼工作台可嵌入组件：AuthStatusBar、ProjectSwitcher、ProjectSession 硬上下文",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./auth.css": "./src/auth/auth.css",
+    "./project.css": "./src/project/project.css",
+    "./chrome.css": "./src/shell/chrome.css"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "typescript": "^5.8.0"
+  }
+}

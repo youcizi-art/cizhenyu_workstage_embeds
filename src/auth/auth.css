@@ -1,0 +1,46 @@
+.ciz-wb-auth {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ciz-wb-auth-pill {
+  appearance: none;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  color: #374151;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.ciz-wb-auth-pill:hover:not(:disabled) {
+  background: #f3f4f6;
+  border-color: #d1d5db;
+}
+
+.ciz-wb-auth-pill:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(7, 124, 240, 0.25);
+}
+
+.ciz-wb-auth-pill:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.ciz-wb-auth-pill.ok {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.ciz-wb-auth-pill.warn {
+  background: #fff7ed;
+  border-color: #fed7aa;
+  color: #9a3412;
+}
