@@ -27,6 +27,7 @@ export {
   MODEL_POLICY_PRESETS,
   evaluateModelForPolicy,
   filterModelsByPolicy,
+  inferModelProfile,
   normalizeToolModelPolicy,
   type ModelAgentTier,
   type ModelCapabilityProfile,

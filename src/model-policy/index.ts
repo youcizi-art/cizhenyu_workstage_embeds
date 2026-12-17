@@ -162,3 +162,58 @@ export function filterModelsByPolicy<T extends ModelCapabilityProfile>(
   }
   return { effectivePolicy, recommended, compatible, incompatible };
 }
+
+const FLAGSHIP_RE =
+  /claude-(?:sonnet|opus)-[34]|gpt-4\.1(?!-mini|-nano)|gpt-5(?!-mini|-nano)|o3(?!-mini)|o4-mini|gemini-[23]\.\d+-pro|deepseek-(?:v3|v4|chat|reasoner)|qwen3-coder-plus|qwen3-max|glm-5(?:\.[34])?(?!-flash)|kimi-k[23](?!-mini)|minimax-m2/i;
+const STANDARD_RE =
+  /claude-haiku|gpt-4o|gpt-4\.1-mini|gpt-5-mini|gemini-[23]\.\d+-flash|deepseek-v4\.1-flash|deepseek-flash|glm-5(?:\.\d+)?-flash|qwen3-coder|qwen-plus|mistral-large|command-a|nemotron-3-ultra/i;
+const LIGHT_ONLY_RE =
+  /:free$|@cf\/|llama-3\.[123]-[138]b|gemma-[234]-|phi-[34]|mini|nano|lite|8b|7b|3b|1b|toolcall-fast/i;
+const VISION_RE =
+  /claude-[34]|gpt-4o|gpt-4\.1|gpt-5|gemini-[234]|gemma-[34]|pixtral|vision|\bvl\b|-vl-|\/vl[.-]|omni|glm-5\.3-flash|glm-4v|qwen.*vl|nemotron.*vl|llava/i;
+const REASONING_RE =
+  /reasoner|thinking|\bo1\b|\bo3\b|\bo4\b|deepseek-v4|claude-(?:sonnet|opus)-4|gemini-[23]\.\d+-pro|r1\b/i;
+
+/**
+ * 按提供商与模型 ID 推断标准化能力画像（供 Deploy 顶栏在原生模型目录未携带元数据时兜底评估）。
+ */
+export function inferModelProfile(providerId: string, modelId: string): ModelCapabilityProfile {
+  const pid = String(providerId || 'custom').trim();
+  const mid = String(modelId || '').trim();
+  const isWorkersAi = pid === 'cloudflare-workers-ai' || mid.startsWith('@cf/');
+  const isFreePool = pid === 'openrouter-free' || mid.endsWith(':free');
+
+  let agentTier: ModelAgentTier = 'standard';
+  if (isWorkersAi || isFreePool) agentTier = 'light';
+  else if (FLAGSHIP_RE.test(mid)) agentTier = 'flagship';
+  else if (STANDARD_RE.test(mid) && !LIGHT_ONLY_RE.test(mid)) agentTier = 'standard';
+  else if (LIGHT_ONLY_RE.test(mid)) agentTier = 'light';
+
+  let contextTokens = 128000;
+  if (isWorkersAi) contextTokens = 32768;
+  else if (/gemini-[23]/i.test(mid)) contextTokens = 1000000;
+  else if (/claude-[34]/i.test(mid)) contextTokens = 200000;
+  else if (agentTier === 'light') contextTokens = 32768;
+
+  let maxOutputTokens = 16384;
+  if (isWorkersAi) maxOutputTokens = 4096;
+  else if (/deepseek-(?:v4|reasoner|chat|flash)|claude-[34]|gemini-[23]|gpt-4\.1|gpt-5|glm-5/i.test(mid)) {
+    maxOutputTokens = 65536;
+  } else if (agentTier === 'flagship') maxOutputTokens = 32768;
+  else if (agentTier === 'light') maxOutputTokens = 4096;
+
+  const caps = new Set<string>(['text', 'streaming']);
+  if (!isWorkersAi && (agentTier === 'flagship' || agentTier === 'standard')) caps.add('tools');
+  if (VISION_RE.test(mid) || pid === 'google-ai-studio') caps.add('vision');
+  if (REASONING_RE.test(mid)) caps.add('reasoning');
+
+  return {
+    providerId: pid,
+    modelId: mid,
+    fullId: `${pid}/${mid}`,
+    agentTier,
+    contextTokens,
+    maxOutputTokens,
+    capabilities: [...caps],
+  };
+}
