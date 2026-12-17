@@ -1,0 +1,397 @@
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent } from 'react';
+import { Sender } from '@ant-design/x';
+import {
+  CornerDownRight,
+  FileCode2,
+  Paperclip,
+  Sparkles,
+  Square,
+  Terminal,
+  UploadCloud,
+  X,
+} from 'lucide-react';
+import type {
+  AgentContextBadge,
+  AgentQueuedMessage,
+  AgentSlashCommand,
+  AgentUploadedAttachment,
+  AgentWorkspaceFileItem,
+} from './types';
+
+export const DEFAULT_SLASH_COMMANDS: AgentSlashCommand[] = [
+  {
+    command: '/compact',
+    label: '压缩会话上下文',
+    description: '总结当前进展与关键决策，压缩冗长历史以释放上下文窗口',
+    promptTemplate:
+      '请先简明总结本会话到目前为止已完成的改动、关键约束与待办事项，然后继续后续任务（压缩上下文）。',
+  },
+  {
+    command: '/plan',
+    label: '先出方案再动手',
+    description: '要求 Agent 先审查代码并给出分步实施计划，暂不直接修改文件',
+    promptTemplate: '请先审查相关代码并给出清晰的分步实施计划与影响文件清单，先不要修改代码：',
+  },
+];
+
+export interface AgentChatComposerProps {
+  value: string;
+  placeholder?: string;
+  isRunning: boolean;
+  isStopping?: boolean;
+  disabled?: boolean;
+  contextBadges?: AgentContextBadge[];
+  attachments: AgentUploadedAttachment[];
+  uploadingAttachment: boolean;
+  queuedMessages?: AgentQueuedMessage[];
+  slashCommands?: AgentSlashCommand[];
+  onChange: (val: string) => void;
+  /** 空闲时直接发送；运行中调用时按排队处理 */
+  onSubmit: (val: string) => void;
+  /** 运行中立即插话纠偏：停止当前回合后马上发送新指令 */
+  onSteerNow?: (val: string) => void;
+  onRemoveQueued?: (id: string) => void;
+  onCancel: () => void;
+  onUploadAttachment: (file: File) => Promise<void>;
+  onRemoveAttachment: (relPath: string) => void;
+  onSearchWorkspaceFiles?: (query: string) => Promise<AgentWorkspaceFileItem[]>;
+}
+
+/**
+ * 平台通用 CLI Agent 智能输入舱：
+ * - 运行中不锁死：支持排队下一条（Queue）与一键「立即插话纠偏」；
+ * - 支持 Ctrl+V 剪贴板直接粘贴截图上传 + 多文件拖拽上传；
+ * - 支持 `@` 搜索引用工作区文件 + `/` 唤起快捷命令菜单。
+ */
+export function AgentChatComposer({
+  value,
+  placeholder = '输入指令（支持 Ctrl+V 粘贴截图、拖拽文件、@引用文件、/快捷命令），按 Enter 发送…',
+  isRunning,
+  isStopping = false,
+  disabled = false,
+  contextBadges = [],
+  attachments,
+  uploadingAttachment,
+  queuedMessages = [],
+  slashCommands = DEFAULT_SLASH_COMMANDS,
+  onChange,
+  onSubmit,
+  onSteerNow,
+  onRemoveQueued,
+  onCancel,
+  onUploadAttachment,
+  onRemoveAttachment,
+  onSearchWorkspaceFiles,
+}: AgentChatComposerProps) {
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [focused, setFocused] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const [fileSuggestions, setFileSuggestions] = useState<AgentWorkspaceFileItem[]>([]);
+
+  // 检测末尾 `@query` 用于工作区文件引用补全
+  const atMatch = useMemo(() => {
+    const m = value.match(/(?:^|\s)@([^\s@]*)$/);
+    return m ? m[1] : null;
+  }, [value]);
+
+  // 检测行首 `/` 用于快捷命令补全
+  const slashSuggestions = useMemo(() => {
+    if (!value.startsWith('/') || value.includes(' ')) return [];
+    const q = value.toLowerCase();
+    return slashCommands.filter((c) => c.command.toLowerCase().startsWith(q));
+  }, [value, slashCommands]);
+
+  useEffect(() => {
+    if (atMatch === null || !onSearchWorkspaceFiles) {
+      setFileSuggestions([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void onSearchWorkspaceFiles(atMatch)
+        .then((list) => {
+          if (!cancelled) setFileSuggestions((list || []).slice(0, 8));
+        })
+        .catch(() => {
+          if (!cancelled) setFileSuggestions([]);
+        });
+    }, 150);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [atMatch, onSearchWorkspaceFiles]);
+
+  const handlePaste = (e: ClipboardEvent<HTMLDivElement>) => {
+    const items = Array.from(e.clipboardData?.items || []);
+    const imageItems = items.filter((it) => it.kind === 'file' && it.type.startsWith('image/'));
+    if (imageItems.length === 0) return;
+    e.preventDefault();
+    for (const item of imageItems) {
+      const blob = item.getAsFile();
+      if (!blob) continue;
+      const ext = blob.type.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'png';
+      const namedFile = new File([blob], `pasted-${Date.now()}.${ext}`, { type: blob.type });
+      void onUploadAttachment(namedFile);
+    }
+  };
+
+  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragActive(false);
+    const files = Array.from(e.dataTransfer?.files || []);
+    if (files.length === 0) return;
+    for (const f of files.slice(0, 6)) {
+      void onUploadAttachment(f);
+    }
+  };
+
+  const applyFileSuggestion = (filePath: string) => {
+    const replaced = value.replace(/(^|\s)@([^\s@]*)$/, `$1@${filePath} `);
+    onChange(replaced);
+    setFileSuggestions([]);
+  };
+
+  const applySlashCommand = (cmd: AgentSlashCommand) => {
+    onChange(cmd.promptTemplate);
+  };
+
+  const handlePrimarySubmit = (msg: string) => {
+    const trimmed = msg.trim();
+    if (!trimmed || isStopping || disabled) return;
+    onSubmit(trimmed);
+  };
+
+  return (
+    <div
+      className="relative shrink-0 border-t border-zinc-900/5 bg-transparent p-4"
+      onPaste={handlePaste}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragActive(true);
+      }}
+      onDragLeave={() => setDragActive(false)}
+      onDrop={handleDrop}
+    >
+      {/* 拖拽上传提示遮罩 */}
+      {dragActive && (
+        <div className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-zinc-900 bg-white/95 text-sm font-semibold text-zinc-900 backdrop-blur-sm">
+          <UploadCloud className="h-4 w-4" />
+          <span>松开即可上传文件或截图作为上下文附件</span>
+        </div>
+      )}
+
+      {/* @工作区文件补全浮层 */}
+      {fileSuggestions.length > 0 && (
+        <div className="mb-2 max-h-48 overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-lg">
+          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+            引用工作区文件
+          </div>
+          {fileSuggestions.map((f) => (
+            <button
+              key={f.path}
+              type="button"
+              onClick={() => applyFileSuggestion(f.path)}
+              className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs text-zinc-700 hover:bg-zinc-100"
+            >
+              <FileCode2 className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+              <span className="truncate font-mono">{f.path}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* /快捷命令浮层 */}
+      {slashSuggestions.length > 0 && (
+        <div className="mb-2 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-lg">
+          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+            快捷指令
+          </div>
+          {slashSuggestions.map((cmd) => (
+            <button
+              key={cmd.command}
+              type="button"
+              onClick={() => applySlashCommand(cmd)}
+              className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs hover:bg-zinc-100"
+            >
+              <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-zinc-900">
+                <Terminal className="h-3.5 w-3.5 text-zinc-500" />
+                {cmd.command}
+              </span>
+              <span className="truncate text-zinc-500">{cmd.description}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* 运行中待发送排队列表 */}
+      {queuedMessages.length > 0 && (
+        <div className="mb-2 space-y-1 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-3 py-2">
+          <div className="text-[11px] font-semibold text-amber-800">
+            已排队 {queuedMessages.length} 条指令（当前回合结束后自动继续执行）
+          </div>
+          {queuedMessages.map((q) => (
+            <div
+              key={q.id}
+              className="flex items-center justify-between gap-2 rounded-lg bg-white/85 px-2.5 py-1 text-xs text-zinc-700"
+            >
+              <span className="truncate">{q.content}</span>
+              {onRemoveQueued && (
+                <button
+                  type="button"
+                  onClick={() => onRemoveQueued(q.id)}
+                  className="shrink-0 rounded-full p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div
+        className={`wd-floating-sender rounded-2xl border bg-[#fafaf8] p-2 transition-all ${
+          focused ? 'border-zinc-400 bg-white ring-4 ring-zinc-900/5' : 'border-zinc-200'
+        }`}
+      >
+        {(contextBadges.length > 0 || attachments.length > 0) && (
+          <div className="mb-2 flex flex-wrap items-center gap-1.5 px-2 pt-0.5">
+            {contextBadges.map((b) => (
+              <span
+                key={b.key}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                  b.highlight
+                    ? 'bg-zinc-900 text-white shadow-lg shadow-zinc-900/15'
+                    : 'bg-white text-zinc-600 ring-1 ring-zinc-200'
+                }`}
+              >
+                {b.highlight && <Sparkles className="h-2.5 w-2.5" />}
+                <span className="max-w-[240px] truncate">{b.label}</span>
+                {b.onRemove && (
+                  <button
+                    type="button"
+                    onClick={b.onRemove}
+                    className="ml-0.5 rounded-full p-0.5 hover:bg-white/20"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </span>
+            ))}
+
+            {attachments.map((att) => (
+              <span
+                key={att.relPath}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 ring-1 ring-zinc-200"
+              >
+                {att.previewUrl ? (
+                  <img
+                    src={att.previewUrl}
+                    alt={att.name}
+                    className="h-4 w-4 rounded-sm object-cover"
+                  />
+                ) : (
+                  <Paperclip className="h-2.5 w-2.5" />
+                )}
+                <span className="max-w-[140px] truncate">{att.name}</span>
+                <button
+                  type="button"
+                  onClick={() => onRemoveAttachment(att.relPath)}
+                  className="ml-0.5 rounded-full hover:bg-zinc-100"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <input
+          ref={fileRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            const list = Array.from(e.target.files || []);
+            for (const f of list.slice(0, 6)) {
+              void onUploadAttachment(f);
+            }
+            e.target.value = '';
+          }}
+        />
+
+        <Sender
+          value={value}
+          onChange={onChange}
+          loading={false}
+          disabled={Boolean(disabled || isStopping)}
+          placeholder={
+            isStopping
+              ? '正在停止当前回合并终止底层 Agent，请稍候…'
+              : isRunning
+                ? 'Agent 运行中：直接输入按 Enter 排队下一条，或点右侧「立即插话」纠偏…'
+                : placeholder
+          }
+          autoSize={{ minRows: 1, maxRows: 6 }}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onSubmit={handlePrimarySubmit}
+          prefix={
+            <button
+              type="button"
+              title="上传文件或截图（也支持 Ctrl+V 直接粘贴截图 / 拖拽上传）"
+              disabled={uploadingAttachment}
+              onClick={() => fileRef.current?.click()}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-40"
+            >
+              <Paperclip className="h-4 w-4" />
+            </button>
+          }
+          actions={(_, info) => {
+            const { SendButton } = info.components;
+            if (isRunning) {
+              return (
+                <div className="flex items-center gap-1.5">
+                  {value.trim() && onSteerNow && (
+                    <button
+                      type="button"
+                      disabled={isStopping}
+                      title="停止当前运行并立即发送新指令纠偏"
+                      onClick={() => onSteerNow(value.trim())}
+                      className="inline-flex h-7 items-center gap-1 rounded-full bg-amber-600 px-2.5 text-[11px] font-semibold text-white transition hover:bg-amber-700 disabled:opacity-40"
+                    >
+                      <CornerDownRight className="h-3 w-3" />
+                      <span>立即插话</span>
+                    </button>
+                  )}
+                  {value.trim() && (
+                    <button
+                      type="button"
+                      disabled={isStopping}
+                      title="加入排队，当前回合完成后自动发送"
+                      onClick={() => handlePrimarySubmit(value)}
+                      className="inline-flex h-7 items-center gap-1 rounded-full bg-zinc-900 px-2.5 text-[11px] font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-40"
+                    >
+                      <span>排队</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={isStopping}
+                    title="停止当前构建回合"
+                    onClick={onCancel}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-200 transition hover:bg-red-100 disabled:opacity-40"
+                  >
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                  </button>
+                </div>
+              );
+            }
+            return <SendButton />;
+          }}
+        />
+      </div>
+    </div>
+  );
+}

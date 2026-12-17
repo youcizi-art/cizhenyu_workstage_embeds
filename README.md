@@ -1,30 +1,135 @@
 # @cizhenyu/workbench-embeds
 
-工作台可嵌入组件包。Deploy 能力桥提供状态与开窗动作；本包提供 UI + **项目硬上下文契约**。
+磁帧鱼平台工作台共享组件包（GitHub：`https://github.com/youcizi-art/cizhenyu_workstage_embeds.git`）。
+
+## 包含模块
+
+| 子路径导出 | 说明 |
+| :--- | :--- |
+| `@cizhenyu/workbench-embeds` | 轻量核心：`AuthStatusBar`、`ProjectSwitcher`、`WorkbenchChrome`、`createProjectSession`、`model-policy` 与 `agent-chat` 类型 |
+| `@cizhenyu/workbench-embeds/agent-chat` | 完整通用 CLI Agent 会话套件：`AgentChatWorkspace`、`AgentSessionSidebar`、`AgentChatTimeline`、`AgentChatComposer`、`AgentChatMarkdown` |
+| `@cizhenyu/workbench-embeds/model-policy` | 平台工具模型准入契约：`MODEL_POLICY_PRESETS`、`normalizeToolModelPolicy`、`evaluateModelForPolicy`、`filterModelsByPolicy` |
+| `@cizhenyu/workbench-embeds/auth.css` 等 | `auth.css` / `project.css` / `chrome.css` |
 
 ## 原则
 
 - 运营项目是硬上下文：切换项目 = Guard → Commit → Invalidate → Load → Bind
 - 禁止 iframe Deploy；鉴权开窗经桥代理到 Deploy 原生 WebView / 主窗弹窗
-- embeds 不直连 bridge token；由工具注入 `WorkbenchHost`
+- embeds 不直连 bridge token；由宿主工具注入 `WorkbenchHost` 或回调 props
+- 本包**不安装 React 运行时**，宿主工作台必须提供唯一一份 `react` / `react-dom`
 
-## 接入
+## 安装方式
 
-宿主工作台必须自带 **唯一一份** `react` / `react-dom`（本包不安装 React 运行时，避免双实例导致 `useState` 空 dispatcher）。Vite 请 `dedupe: ['react','react-dom']` 并 alias 到宿主 `node_modules`。
+### 1. 独立工具仓库（推荐：从 GitHub 安装）
 
-```ts
-import {
-  AuthStatusBar,
-  ProjectSwitcher,
-  createProjectSession,
-  WorkbenchChrome,
-} from '@cizhenyu/workbench-embeds';
-import '@cizhenyu/workbench-embeds/auth.css';
-import '@cizhenyu/workbench-embeds/project.css';
+在工具前端 `ui/package.json` 中添加：
+
+```json
+{
+  "dependencies": {
+    "@cizhenyu/workbench-embeds": "github:youcizi-art/cizhenyu_workstage_embeds#master"
+  }
+}
 ```
 
-`WorkbenchHost.loadProjectSession(projectId)` 必须全量重载该项目的目录/工件/本工具库态。
+> 若使用 `@cizhenyu/workbench-embeds/agent-chat`，宿主 `ui/package.json` 需安装以下 peer 依赖：`antd`、`@ant-design/x`、`lucide-react`、`react-markdown`、`remark-gfm`、`rehype-sanitize`、`react-resizable-panels`。
 
+### 2. 本机联调（同盘源码直连）
+
+```json
+{
+  "dependencies": {
+    "@cizhenyu/workbench-embeds": "file:../../../workstage/embeds"
+  }
+}
+```
+
+## Vite 接入示例（必配 `dedupe` 与 `alias` 防止双 React 实例）
+
+```ts
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  resolve: {
+    // 强制所有包共享宿主唯一一份 react / react-dom，防止 useState 空 dispatcher
+    // 本地使用 file: 软链联调时，preserveSymlinks 确保从宿主 node_modules 解析 peer 依赖
+    preserveSymlinks: true,
+    dedupe: ['react', 'react-dom'],
+    alias: {
+      react: path.resolve(root, 'node_modules/react'),
+      'react-dom': path.resolve(root, 'node_modules/react-dom'),
+    },
+  },
+});
+```
+
+> 若宿主使用 Tailwind CSS v4，请确保全局 CSS 中包含 `@source "../node_modules/@cizhenyu/workbench-embeds/src";`（或指向本地路径），以便扫描共享组件里的 Tailwind 类名。
+
+## 使用示例
+
+### 1. 接入通用 CLI Agent 会话工作台（SEM / SEO / GEO / 视频生成 / WebDesign）
+
+```tsx
+import {
+  AgentChatWorkspace,
+  DEFAULT_SLASH_COMMANDS,
+  type AgentSlashCommand,
+} from '@cizhenyu/workbench-embeds/agent-chat';
+
+const CUSTOM_COMMANDS: AgentSlashCommand[] = [
+  ...DEFAULT_SLASH_COMMANDS,
+  {
+    command: '/audit',
+    label: '全量诊断',
+    description: '执行本工具业务体检并修复',
+    promptTemplate: '请运行当前项目体检并修复所有不达标项。',
+  },
+];
+
+<AgentChatWorkspace
+  sessions={sessions}
+  activeSessionId={activeSessionId}
+  messages={messages}
+  live={live}
+  promptValue={prompt}
+  attachments={attachments}
+  uploadingAttachment={uploading}
+  queuedMessages={queuedMessages}
+  slashCommands={CUSTOM_COMMANDS}
+  rightPaneOpen={true}
+  rightPane={<YourPluginPreviewOrReportPane />}
+  onSelectSession={handleSelect}
+  onStartNewChat={handleNewChat}
+  onDeleteSession={handleDelete}
+  onRenameSession={handleRename}
+  onPromptChange={setPrompt}
+  onSubmitPrompt={handleSubmit}
+  onSteerNow={handleSteerNow}
+  onRemoveQueued={handleRemoveQueued}
+  onCancelTurn={handleCancel}
+  onUploadAttachment={handleUpload}
+  onRemoveAttachment={handleRemoveAttachment}
+  onSearchWorkspaceFiles={handleSearchFiles}
+/>;
+```
+
+### 2. 使用工具模型准入过滤器（Deploy 统一工具条 / 工具自检）
+
+```ts
+import { filterModelsByPolicy } from '@cizhenyu/workbench-embeds/model-policy';
+
+const { recommended, compatible, incompatible } = filterModelsByPolicy(
+  configuredModels,
+  toolManifest.workbench?.modelPolicy,
+);
+```
 
 ## 已登记组件
 

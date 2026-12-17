@@ -17,6 +17,16 @@ export const WORKBENCH_EMBEDS = [
     name: 'WorkbenchChrome',
     description: '顶栏组合：AuthStatusBar + 可选 ProjectSwitcher',
   },
+  {
+    id: 'agent-chat-workspace',
+    name: 'AgentChatWorkspace',
+    description: '通用 CLI Agent（DSH / OpenCode）多会话协作工作台：流式正文、可展开工具链、排队/插话、截图粘贴、@文件与 Checkpoint Diff',
+  },
+  {
+    id: 'model-policy',
+    name: 'ModelPolicy',
+    description: '工具模型准入契约与能力画像过滤器（配合 cizhenyu.tool.json 的 workbench.modelPolicy）',
+  },
 ] as const;
 
 export type WorkbenchEmbedId = (typeof WORKBENCH_EMBEDS)[number]['id'];

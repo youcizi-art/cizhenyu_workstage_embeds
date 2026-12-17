@@ -1,0 +1,195 @@
+import { useState, type ReactNode } from 'react';
+import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
+import { AgentLoadingOverlay } from './AgentLoadingOverlay';
+import { AgentChatComposer } from './AgentChatComposer';
+import { AgentChatTimeline } from './AgentChatTimeline';
+import { AgentSessionSidebar } from './AgentSessionSidebar';
+import type {
+  AgentChatMessage,
+  AgentCheckpointDiffResult,
+  AgentContextBadge,
+  AgentLiveTurnState,
+  AgentQueuedMessage,
+  AgentSessionSummary,
+  AgentSlashCommand,
+  AgentUploadedAttachment,
+  AgentWorkspaceFileItem,
+} from './types';
+
+export interface AgentChatWorkspaceProps {
+  sessions: AgentSessionSummary[];
+  activeSessionId: string | null;
+  messages: AgentChatMessage[];
+  live: AgentLiveTurnState;
+  promptValue: string;
+  attachments: AgentUploadedAttachment[];
+  uploadingAttachment: boolean;
+  queuedMessages?: AgentQueuedMessage[];
+  contextBadges?: AgentContextBadge[];
+  slashCommands?: AgentSlashCommand[];
+  welcomeTitle?: string;
+  welcomeDescription?: string;
+  quickPrompts?: string[];
+  placeholder?: string;
+  restoringCheckpoint?: boolean;
+  deletingSessionId?: string | null;
+  loadingWorkspace?: boolean;
+  loadingSession?: boolean;
+  /** 可选右侧业务分栏（如 WebDesign 实时预览、SEO 审计面板、视频时间轴等） */
+  rightPane?: ReactNode;
+  rightPaneOpen?: boolean;
+  defaultChatPaneSize?: number;
+  onSelectSession: (id: string) => void;
+  onStartNewChat: () => void;
+  onDeleteSession: (id: string) => void;
+  onRenameSession?: (id: string, nextTitle: string) => Promise<void> | void;
+  onPromptChange: (val: string) => void;
+  onSubmitPrompt: (val: string) => void;
+  onSteerNow?: (val: string) => void;
+  onRemoveQueued?: (id: string) => void;
+  onCancelTurn: () => void;
+  onRestoreCheckpoint?: (hash: string) => void;
+  onInspectCheckpointDiff?: (hash: string) => Promise<AgentCheckpointDiffResult | null>;
+  onCompactSession?: () => void;
+  onForkFromMessage?: (content: string) => void;
+  onRespondInteraction?: (interactionId: string, answer: string) => void;
+  onUploadAttachment: (file: File) => Promise<void>;
+  onRemoveAttachment: (relPath: string) => void;
+  onSearchWorkspaceFiles?: (query: string) => Promise<AgentWorkspaceFileItem[]>;
+}
+
+/**
+ * 磁帧鱼平台通用 CLI Agent 协作工作台：
+ * - 左侧：可折叠历史会话栏（搜索、新建、原地重命名、同步删除）；
+ * - 中部：实时流式对话与可展开工具链 + 上下文水位/压缩 + Checkpoint Diff/回退 + 排队/插话/粘贴截图/@文件输入舱；
+ * - 右侧：开放业务插件插槽（WebDesign 预览窗、SEM 报表、SEO 诊断、视频预览等按需挂载）。
+ */
+export function AgentChatWorkspace({
+  sessions,
+  activeSessionId,
+  messages,
+  live,
+  promptValue,
+  attachments,
+  uploadingAttachment,
+  queuedMessages = [],
+  contextBadges = [],
+  slashCommands,
+  welcomeTitle,
+  welcomeDescription,
+  quickPrompts = [],
+  placeholder,
+  restoringCheckpoint = false,
+  deletingSessionId = null,
+  loadingWorkspace = false,
+  loadingSession = false,
+  rightPane,
+  rightPaneOpen = false,
+  defaultChatPaneSize = 42,
+  onSelectSession,
+  onStartNewChat,
+  onDeleteSession,
+  onRenameSession,
+  onPromptChange,
+  onSubmitPrompt,
+  onSteerNow,
+  onRemoveQueued,
+  onCancelTurn,
+  onRestoreCheckpoint,
+  onInspectCheckpointDiff,
+  onCompactSession,
+  onForkFromMessage,
+  onRespondInteraction,
+  onUploadAttachment,
+  onRemoveAttachment,
+  onSearchWorkspaceFiles,
+}: AgentChatWorkspaceProps) {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const showRightPane = Boolean(rightPane && rightPaneOpen);
+
+  const chatPane = (
+    <div
+      className={`relative flex h-full min-h-0 flex-col ${
+        !showRightPane ? 'mx-auto w-full max-w-4xl px-4 py-4 sm:px-6' : ''
+      }`}
+    >
+      {loadingSession && <AgentLoadingOverlay embedded />}
+      <div
+        className={`flex min-h-0 flex-1 flex-col overflow-hidden ${
+          !showRightPane
+            ? 'rounded-[28px] border border-white/70 bg-white/80 shadow-[0_30px_80px_rgba(24,24,27,0.08)] backdrop-blur-md'
+            : 'bg-transparent'
+        }`}
+      >
+        <AgentChatTimeline
+          messages={messages}
+          live={live}
+          welcomeTitle={welcomeTitle}
+          welcomeDescription={welcomeDescription}
+          quickPrompts={quickPrompts}
+          restoringCheckpoint={restoringCheckpoint}
+          onPickQuickPrompt={onPromptChange}
+          onRestoreCheckpoint={onRestoreCheckpoint}
+          onInspectCheckpointDiff={onInspectCheckpointDiff}
+          onCompactSession={onCompactSession}
+          onForkFromMessage={onForkFromMessage}
+          onEditResendMessage={onPromptChange}
+          onRespondInteraction={onRespondInteraction}
+        />
+        <AgentChatComposer
+          value={promptValue}
+          placeholder={placeholder}
+          isRunning={live.running}
+          isStopping={live.stopping}
+          contextBadges={contextBadges}
+          attachments={attachments}
+          uploadingAttachment={uploadingAttachment}
+          queuedMessages={queuedMessages}
+          slashCommands={slashCommands}
+          onChange={onPromptChange}
+          onSubmit={onSubmitPrompt}
+          onSteerNow={onSteerNow}
+          onRemoveQueued={onRemoveQueued}
+          onCancel={onCancelTurn}
+          onUploadAttachment={onUploadAttachment}
+          onRemoveAttachment={onRemoveAttachment}
+          onSearchWorkspaceFiles={onSearchWorkspaceFiles}
+        />
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="relative flex min-h-0 flex-1 overflow-hidden bg-[#f3f1ec]">
+      {loadingWorkspace && <AgentLoadingOverlay embedded />}
+      <AgentSessionSidebar
+        sessions={sessions}
+        activeSessionId={activeSessionId}
+        collapsed={sidebarCollapsed}
+        isRunning={live.running}
+        deletingSessionId={deletingSessionId}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        onSelectSession={onSelectSession}
+        onStartNewChat={onStartNewChat}
+        onDeleteSession={onDeleteSession}
+        onRenameSession={onRenameSession}
+      />
+
+      <div className="relative min-w-0 flex-1 overflow-hidden bg-transparent">
+        {showRightPane ? (
+          <PanelGroup direction="horizontal" className="h-full">
+            <Panel defaultSize={defaultChatPaneSize} minSize={28} maxSize={65} className="h-full">
+              {chatPane}
+            </Panel>
+            <PanelResizeHandle className="w-1 bg-zinc-900/5 transition hover:bg-zinc-900/25" />
+            <Panel defaultSize={100 - defaultChatPaneSize} minSize={35} className="h-full">
+              {rightPane}
+            </Panel>
+          </PanelGroup>
+        ) : (
+          <div className="flex h-full justify-center bg-[#f3f1ec]">{chatPane}</div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,16 +1,42 @@
 {
   "name": "@cizhenyu/workbench-embeds",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "磁帧鱼工作台可嵌入组件：AuthStatusBar、ProjectSwitcher、ProjectSession 硬上下文",
+  "description": "磁帧鱼工作台可嵌入组件：AuthStatusBar、ProjectSwitcher、ProjectSession、ModelPolicy 与通用 CLI Agent 会话组件套件",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/youcizi-art/cizhenyu_workstage_embeds.git"
+  },
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./agent-chat": "./src/agent-chat/index.ts",
+    "./model-policy": "./src/model-policy/index.ts",
     "./auth.css": "./src/auth/auth.css",
     "./project.css": "./src/project/project.css",
     "./chrome.css": "./src/shell/chrome.css"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0",
+    "react-dom": ">=18.0.0",
+    "antd": ">=5.0.0",
+    "@ant-design/x": ">=1.0.0",
+    "lucide-react": ">=0.400.0",
+    "react-markdown": ">=9.0.0",
+    "remark-gfm": ">=4.0.0",
+    "rehype-sanitize": ">=6.0.0",
+    "react-resizable-panels": ">=2.0.0"
+  },
+  "peerDependenciesMeta": {
+    "antd": { "optional": true },
+    "@ant-design/x": { "optional": true },
+    "lucide-react": { "optional": true },
+    "react-markdown": { "optional": true },
+    "remark-gfm": { "optional": true },
+    "rehype-sanitize": { "optional": true },
+    "react-resizable-panels": { "optional": true }
   },
   "devDependencies": {
     "@types/react": "^19.3.0",
