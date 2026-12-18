@@ -282,7 +282,17 @@ export function AgentChatComposer({
                 }`}
               >
                 {b.highlight && <Sparkles className="h-2.5 w-2.5" />}
-                <span className="max-w-[240px] truncate">{b.label}</span>
+                {b.onClick ? (
+                  <button
+                    type="button"
+                    onClick={b.onClick}
+                    className="max-w-[240px] truncate text-left hover:underline"
+                  >
+                    {b.label}
+                  </button>
+                ) : (
+                  <span className="max-w-[240px] truncate">{b.label}</span>
+                )}
                 {b.onRemove && (
                   <button
                     type="button"

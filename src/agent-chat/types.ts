@@ -109,4 +109,6 @@ export interface AgentContextBadge {
   label: string;
   highlight?: boolean;
   onRemove?: () => void;
+  /** 点击徽章本身（用于点选后的「改文案/调布局」等快捷动作） */
+  onClick?: () => void;
 }
