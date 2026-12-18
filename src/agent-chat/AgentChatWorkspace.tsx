@@ -35,7 +35,7 @@ export interface AgentChatWorkspaceProps {
   deletingSessionId?: string | null;
   loadingWorkspace?: boolean;
   loadingSession?: boolean;
-  /** 可选右侧业务分栏（如 WebDesign 实时预览、SEO 审计面板、视频时间轴等） */
+  /** 可选右侧业务分栏（由各 Page 工具自行挂载，embeds 不内置业务能力） */
   rightPane?: ReactNode;
   rightPaneOpen?: boolean;
   defaultChatPaneSize?: number;
@@ -66,7 +66,7 @@ export interface AgentChatWorkspaceProps {
  * 磁帧鱼平台通用 CLI Agent 协作工作台：
  * - 左侧：可折叠历史会话栏（搜索、新建、原地重命名、同步删除）；
  * - 中部：实时流式对话与可展开工具链 + 上下文水位/压缩 + Checkpoint Diff/回退 + 排队/插话/粘贴截图/@文件输入舱；
- * - 右侧：开放业务插件插槽（WebDesign 预览窗、SEM 报表、SEO 诊断、视频预览等按需挂载）。
+ * - 右侧：开放业务插件插槽（各工具自行传入；点选改页等业务能力不进 embeds）。
  */
 export function AgentChatWorkspace({
   sessions,
