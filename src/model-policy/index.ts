@@ -196,7 +196,8 @@ export function inferModelProfile(providerId: string, modelId: string): ModelCap
       WORKERS_AI_STANDARD_RE.test(mid) && !LIGHT_ONLY_RE.test(mid) ? 'standard' : 'light';
   } else if (FLAGSHIP_RE.test(mid)) {
     agentTier = 'flagship';
-  } else if (STANDARD_RE.test(mid) && !LIGHT_ONLY_RE.test(mid)) {
+  } else if (STANDARD_RE.test(mid)) {
+    // 显式 standard 名单优先（如 gpt-4.1-mini），避免被 light 子串规则误降
     agentTier = 'standard';
   } else if (LIGHT_ONLY_RE.test(mid)) {
     agentTier = 'light';
