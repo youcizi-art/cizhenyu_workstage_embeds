@@ -45,6 +45,8 @@ export interface AgentChatTimelineProps {
   onForkFromMessage?: (content: string) => void;
   onEditResendMessage?: (content: string) => void;
   onRespondInteraction?: (interactionId: string, answer: string) => void;
+  /** 将消息中的相对/工作区路径解析为可访问 URL */
+  resolveMediaUrl?: (href: string) => string;
 }
 
 function formatElapsed(sec: number): string {
@@ -150,6 +152,7 @@ export function AgentChatTimeline({
   onForkFromMessage,
   onEditResendMessage,
   onRespondInteraction,
+  resolveMediaUrl,
 }: AgentChatTimelineProps) {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -418,7 +421,11 @@ export function AgentChatTimeline({
                     : 'border-white/70 bg-white/80 text-zinc-800 shadow-[0_8px_24px_rgba(24,24,27,0.04)] backdrop-blur-sm'
                 }`}
               >
-                <ChatMarkdown content={msg.content} tone={msg.ok === false ? 'error' : 'default'} />
+                <ChatMarkdown
+                  content={msg.content}
+                  tone={msg.ok === false ? 'error' : 'default'}
+                  resolveUrl={resolveMediaUrl}
+                />
               </div>
             </div>
           ),
@@ -557,7 +564,7 @@ export function AgentChatTimeline({
             {/* 实时增量正文流（不再等待整轮结束才看到正文） */}
             {liveStreamBody && (
               <div className="rounded-2xl border border-zinc-200/80 bg-white px-4 py-3 text-sm text-zinc-800">
-                <ChatMarkdown content={liveStreamBody} />
+                <ChatMarkdown content={liveStreamBody} resolveUrl={resolveMediaUrl} />
               </div>
             )}
 

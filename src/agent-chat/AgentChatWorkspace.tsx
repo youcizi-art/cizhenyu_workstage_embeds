@@ -56,6 +56,8 @@ export interface AgentChatWorkspaceProps {
   onUploadAttachment: (file: File) => Promise<void>;
   onRemoveAttachment: (relPath: string) => void;
   onSearchWorkspaceFiles?: (query: string) => Promise<AgentWorkspaceFileItem[]>;
+  /** 将消息中的相对/工作区路径解析为可访问 URL（由宿主注入） */
+  resolveMediaUrl?: (href: string) => string;
 }
 
 /**
@@ -103,6 +105,7 @@ export function AgentChatWorkspace({
   onUploadAttachment,
   onRemoveAttachment,
   onSearchWorkspaceFiles,
+  resolveMediaUrl,
 }: AgentChatWorkspaceProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const showRightPane = Boolean(rightPane && rightPaneOpen);
@@ -135,6 +138,7 @@ export function AgentChatWorkspace({
           onForkFromMessage={onForkFromMessage}
           onEditResendMessage={onPromptChange}
           onRespondInteraction={onRespondInteraction}
+          resolveMediaUrl={resolveMediaUrl}
         />
         <AgentChatComposer
           value={promptValue}

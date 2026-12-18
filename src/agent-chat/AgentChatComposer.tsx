@@ -3,7 +3,9 @@ import { Sender } from '@ant-design/x';
 import {
   CornerDownRight,
   FileCode2,
+  ListPlus,
   Paperclip,
+  SendHorizontal,
   Sparkles,
   Square,
   Terminal,
@@ -161,6 +163,10 @@ export function AgentChatComposer({
     if (!trimmed || isStopping || disabled) return;
     onSubmit(trimmed);
   };
+
+  const hasInput = Boolean(value.trim());
+  const iconBtn =
+    'inline-flex h-8 w-8 items-center justify-center rounded-full transition disabled:opacity-40';
 
   return (
     <div
@@ -330,66 +336,73 @@ export function AgentChatComposer({
             isStopping
               ? '正在停止当前回合并终止底层 Agent，请稍候…'
               : isRunning
-                ? 'Agent 运行中：直接输入按 Enter 排队下一条，或点右侧「立即插话」纠偏…'
+                ? 'Agent 运行中：Enter 排队，或点下方插话图标立即纠偏…'
                 : placeholder
           }
-          autoSize={{ minRows: 1, maxRows: 6 }}
+          autoSize={{ minRows: 2, maxRows: 8 }}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onSubmit={handlePrimarySubmit}
-          prefix={
-            <button
-              type="button"
-              title="上传文件或截图（也支持 Ctrl+V 直接粘贴截图 / 拖拽上传）"
-              disabled={uploadingAttachment}
-              onClick={() => fileRef.current?.click()}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-40"
-            >
-              <Paperclip className="h-4 w-4" />
-            </button>
-          }
-          actions={(_, info) => {
-            const { SendButton } = info.components;
-            if (isRunning) {
-              return (
-                <div className="flex items-center gap-1.5">
-                  {value.trim() && onSteerNow && (
-                    <button
-                      type="button"
-                      disabled={isStopping}
-                      title="停止当前运行并立即发送新指令纠偏"
-                      onClick={() => onSteerNow(value.trim())}
-                      className="inline-flex h-7 items-center gap-1 rounded-full bg-amber-600 px-2.5 text-[11px] font-semibold text-white transition hover:bg-amber-700 disabled:opacity-40"
-                    >
-                      <CornerDownRight className="h-3 w-3" />
-                      <span>立即插话</span>
-                    </button>
-                  )}
-                  {value.trim() && (
-                    <button
-                      type="button"
-                      disabled={isStopping}
-                      title="加入排队，当前回合完成后自动发送"
-                      onClick={() => handlePrimarySubmit(value)}
-                      className="inline-flex h-7 items-center gap-1 rounded-full bg-zinc-900 px-2.5 text-[11px] font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-40"
-                    >
-                      <span>排队</span>
-                    </button>
-                  )}
+          actions={false}
+          footer={
+            <div className="flex items-center justify-between gap-2 border-t border-zinc-200/80 px-1 pb-0.5 pt-2">
+              <button
+                type="button"
+                title="上传文件或截图（也支持 Ctrl+V 直接粘贴截图 / 拖拽上传）"
+                disabled={uploadingAttachment || disabled || isStopping}
+                onClick={() => fileRef.current?.click()}
+                className={`${iconBtn} text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900`}
+              >
+                <Paperclip className="h-4 w-4" />
+              </button>
+
+              <div className="flex items-center gap-1">
+                {isRunning && hasInput && onSteerNow && (
+                  <button
+                    type="button"
+                    disabled={isStopping}
+                    title="立即插话：停止当前运行并立刻发送"
+                    onClick={() => onSteerNow(value.trim())}
+                    className={`${iconBtn} bg-amber-50 text-amber-700 ring-1 ring-amber-200 hover:bg-amber-100`}
+                  >
+                    <CornerDownRight className="h-4 w-4" />
+                  </button>
+                )}
+                {isRunning && hasInput && (
+                  <button
+                    type="button"
+                    disabled={isStopping}
+                    title="加入排队：当前回合完成后自动发送"
+                    onClick={() => handlePrimarySubmit(value)}
+                    className={`${iconBtn} bg-zinc-100 text-zinc-800 ring-1 ring-zinc-200 hover:bg-zinc-200`}
+                  >
+                    <ListPlus className="h-4 w-4" />
+                  </button>
+                )}
+                {isRunning ? (
                   <button
                     type="button"
                     disabled={isStopping}
                     title="停止当前构建回合"
                     onClick={onCancel}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-200 transition hover:bg-red-100 disabled:opacity-40"
+                    className={`${iconBtn} bg-red-50 text-red-600 ring-1 ring-red-200 hover:bg-red-100`}
                   >
                     <Square className="h-3.5 w-3.5 fill-current" />
                   </button>
-                </div>
-              );
-            }
-            return <SendButton />;
-          }}
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!hasInput || disabled || isStopping}
+                    title="发送"
+                    onClick={() => handlePrimarySubmit(value)}
+                    className={`${iconBtn} bg-zinc-900 text-white hover:bg-zinc-800`}
+                  >
+                    <SendHorizontal className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+          }
         />
       </div>
     </div>

@@ -10,6 +10,9 @@
   },
   "main": "./src/index.ts",
   "types": "./src/index.ts",
+  "scripts": {
+    "sync:consumers": "node scripts/sync-consumers.mjs"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./agent-chat": "./src/agent-chat/index.ts",
