@@ -70,7 +70,10 @@ export interface AgentUploadedAttachment {
   name: string;
   relPath: string;
   size: number;
+  /** 本地 blob 预览（上传瞬间） */
   previewUrl?: string;
+  /** 宿主持久可访问地址（如 /api/.../asset?path=） */
+  publicUrl?: string;
 }
 
 export interface AgentQueuedMessage {

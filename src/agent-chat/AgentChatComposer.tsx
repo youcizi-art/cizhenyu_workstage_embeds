@@ -161,7 +161,16 @@ export function AgentChatComposer({
   const handlePrimarySubmit = (msg: string) => {
     const trimmed = msg.trim();
     if (!trimmed || isStopping || disabled) return;
+    // 通用：提交瞬间清空受控输入，避免各宿主重复实现「发送后残留」
+    onChange('');
     onSubmit(trimmed);
+  };
+
+  const handleSteerNowClick = () => {
+    const trimmed = value.trim();
+    if (!trimmed || !onSteerNow || isStopping || disabled) return;
+    onChange('');
+    onSteerNow(trimmed);
   };
 
   const hasInput = Boolean(value.trim());
@@ -362,7 +371,7 @@ export function AgentChatComposer({
                     type="button"
                     disabled={isStopping}
                     title="立即插话：停止当前运行并立刻发送"
-                    onClick={() => onSteerNow(value.trim())}
+                    onClick={handleSteerNowClick}
                     className={`${iconBtn} bg-amber-50 text-amber-700 ring-1 ring-amber-200 hover:bg-amber-100`}
                   >
                     <CornerDownRight className="h-4 w-4" />

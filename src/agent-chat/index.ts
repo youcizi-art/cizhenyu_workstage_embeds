@@ -8,6 +8,10 @@ export {
 } from './AgentChatComposer';
 export { ChatMarkdown as AgentChatMarkdown, type ChatMarkdownProps as AgentChatMarkdownProps } from './AgentChatMarkdown';
 export { AgentLoadingOverlay, type AgentLoadingOverlayProps } from './AgentLoadingOverlay';
+export {
+  createAgentMediaUrlResolver,
+  type CreateAgentMediaUrlResolverOptions,
+} from './resolveMediaUrl';
 export type {
   AgentChatEvent,
   AgentChatMessage,
