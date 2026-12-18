@@ -175,7 +175,7 @@ export function AgentChatComposer({
 
   const hasInput = Boolean(value.trim());
   const iconBtn =
-    'inline-flex h-8 w-8 items-center justify-center rounded-full transition disabled:opacity-40';
+    'inline-flex h-6 w-6 items-center justify-center rounded-full transition disabled:opacity-40';
 
   return (
     <div
@@ -266,7 +266,7 @@ export function AgentChatComposer({
       )}
 
       <div
-        className={`wd-floating-sender rounded-2xl border bg-[#fafaf8] p-2 transition-all ${
+        className={`wd-floating-sender rounded-2xl border bg-[#fafaf8] px-2 pt-2 pb-1 transition-all ${
           focused ? 'border-zinc-400 bg-white ring-4 ring-zinc-900/5' : 'border-zinc-200'
         }`}
       >
@@ -348,13 +348,20 @@ export function AgentChatComposer({
                 ? 'Agent 运行中：Enter 排队，或点下方插话图标立即纠偏…'
                 : placeholder
           }
-          autoSize={{ minRows: 2, maxRows: 8 }}
+          autoSize={{ minRows: 1, maxRows: 8 }}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onSubmit={handlePrimarySubmit}
           actions={false}
+          styles={{
+            footer: {
+              paddingInlineStart: 0,
+              paddingInlineEnd: 0,
+              paddingBlockEnd: 4,
+            },
+          }}
           footer={
-            <div className="flex items-center justify-between gap-2 border-t border-zinc-200/80 px-1 pb-0.5 pt-2">
+            <div className="flex items-center justify-between gap-2 border-t border-zinc-200/80 pt-1.5">
               <button
                 type="button"
                 title="上传文件或截图（也支持 Ctrl+V 直接粘贴截图 / 拖拽上传）"
@@ -362,7 +369,7 @@ export function AgentChatComposer({
                 onClick={() => fileRef.current?.click()}
                 className={`${iconBtn} text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900`}
               >
-                <Paperclip className="h-4 w-4" />
+                <Paperclip className="h-3.5 w-3.5" />
               </button>
 
               <div className="flex items-center gap-1">
@@ -374,7 +381,7 @@ export function AgentChatComposer({
                     onClick={handleSteerNowClick}
                     className={`${iconBtn} bg-amber-50 text-amber-700 ring-1 ring-amber-200 hover:bg-amber-100`}
                   >
-                    <CornerDownRight className="h-4 w-4" />
+                    <CornerDownRight className="h-3.5 w-3.5" />
                   </button>
                 )}
                 {isRunning && hasInput && (
@@ -385,7 +392,7 @@ export function AgentChatComposer({
                     onClick={() => handlePrimarySubmit(value)}
                     className={`${iconBtn} bg-zinc-100 text-zinc-800 ring-1 ring-zinc-200 hover:bg-zinc-200`}
                   >
-                    <ListPlus className="h-4 w-4" />
+                    <ListPlus className="h-3.5 w-3.5" />
                   </button>
                 )}
                 {isRunning ? (
@@ -396,7 +403,7 @@ export function AgentChatComposer({
                     onClick={onCancel}
                     className={`${iconBtn} bg-red-50 text-red-600 ring-1 ring-red-200 hover:bg-red-100`}
                   >
-                    <Square className="h-3.5 w-3.5 fill-current" />
+                    <Square className="h-3 w-3 fill-current" />
                   </button>
                 ) : (
                   <button
@@ -406,7 +413,7 @@ export function AgentChatComposer({
                     onClick={() => handlePrimarySubmit(value)}
                     className={`${iconBtn} bg-zinc-900 text-white hover:bg-zinc-800`}
                   >
-                    <SendHorizontal className="h-4 w-4" />
+                    <SendHorizontal className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>

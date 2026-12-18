@@ -47,6 +47,8 @@ export interface AgentChatTimelineProps {
   onRespondInteraction?: (interactionId: string, answer: string) => void;
   /** 将消息中的相对/工作区路径解析为可访问 URL */
   resolveMediaUrl?: (href: string) => string;
+  /** Tauri/WebView 中打开外链（宿主实现 /api/open-url） */
+  onOpenMediaUrl?: (url: string) => void;
 }
 
 function formatElapsed(sec: number): string {
@@ -153,6 +155,7 @@ export function AgentChatTimeline({
   onEditResendMessage,
   onRespondInteraction,
   resolveMediaUrl,
+  onOpenMediaUrl,
 }: AgentChatTimelineProps) {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -425,6 +428,7 @@ export function AgentChatTimeline({
                   content={msg.content}
                   tone={msg.ok === false ? 'error' : 'default'}
                   resolveUrl={resolveMediaUrl}
+                  onOpenUrl={onOpenMediaUrl}
                 />
               </div>
             </div>
@@ -564,7 +568,11 @@ export function AgentChatTimeline({
             {/* 实时增量正文流（不再等待整轮结束才看到正文） */}
             {liveStreamBody && (
               <div className="rounded-2xl border border-zinc-200/80 bg-white px-4 py-3 text-sm text-zinc-800">
-                <ChatMarkdown content={liveStreamBody} resolveUrl={resolveMediaUrl} />
+                <ChatMarkdown
+                  content={liveStreamBody}
+                  resolveUrl={resolveMediaUrl}
+                  onOpenUrl={onOpenMediaUrl}
+                />
               </div>
             )}
 

@@ -58,6 +58,8 @@ export interface AgentChatWorkspaceProps {
   onSearchWorkspaceFiles?: (query: string) => Promise<AgentWorkspaceFileItem[]>;
   /** 将消息中的相对/工作区路径解析为可访问 URL（由宿主注入） */
   resolveMediaUrl?: (href: string) => string;
+  /** Tauri/WebView 中打开外链（宿主实现 /api/open-url） */
+  onOpenMediaUrl?: (url: string) => void;
 }
 
 /**
@@ -106,6 +108,7 @@ export function AgentChatWorkspace({
   onRemoveAttachment,
   onSearchWorkspaceFiles,
   resolveMediaUrl,
+  onOpenMediaUrl,
 }: AgentChatWorkspaceProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const showRightPane = Boolean(rightPane && rightPaneOpen);
@@ -139,6 +142,7 @@ export function AgentChatWorkspace({
           onEditResendMessage={onPromptChange}
           onRespondInteraction={onRespondInteraction}
           resolveMediaUrl={resolveMediaUrl}
+          onOpenMediaUrl={onOpenMediaUrl}
         />
         <AgentChatComposer
           value={promptValue}
