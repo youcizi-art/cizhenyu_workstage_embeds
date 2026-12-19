@@ -78,7 +78,7 @@ function formatTokenShort(n: number): string {
 }
 
 /** 可展开的单步执行记录（支持查看完整工具入参/出参详情） */
-function StepEventRow({ ev }: { ev: AgentChatEvent }) {
+function StepEventRow({ ev, settled = false }: { ev: AgentChatEvent; settled?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const fullDetail = [
     ev.detail || '',
@@ -88,6 +88,8 @@ function StepEventRow({ ev }: { ev: AgentChatEvent }) {
     .filter(Boolean)
     .join('\n\n');
   const hasDetail = fullDetail.length > 0;
+  // 历史回合或已收口步骤：即使后端曾留下 running 也不再转圈
+  const showSpinner = ev.status === 'running' && !settled;
 
   return (
     <div className="rounded-xl border border-zinc-200/70 bg-white/80 px-2.5 py-1.5 text-xs">
@@ -103,9 +105,9 @@ function StepEventRow({ ev }: { ev: AgentChatEvent }) {
         }}
         className={`flex items-center gap-1.5 ${hasDetail ? 'cursor-pointer select-none' : ''}`}
       >
-        {ev.status === 'running' ? (
+        {showSpinner ? (
           <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-zinc-700" />
-        ) : ev.kind === 'error' ? (
+        ) : ev.kind === 'error' || ev.status === 'error' ? (
           <AlertCircle className="h-3.5 w-3.5 shrink-0 text-red-500" />
         ) : ev.kind === 'thinking' ? (
           <Brain className="h-3.5 w-3.5 shrink-0 text-zinc-600" />
@@ -411,7 +413,7 @@ export function AgentChatTimeline({
                   </summary>
                   <div className="mt-2.5 space-y-1.5">
                     {msg.steps.slice(-40).map((ev) => (
-                      <StepEventRow key={`${ev.seq}-${ev.timestamp}`} ev={ev} />
+                      <StepEventRow key={`${ev.seq}-${ev.timestamp}`} ev={ev} settled />
                     ))}
                   </div>
                 </details>
@@ -580,7 +582,11 @@ export function AgentChatTimeline({
             {live.events.length > 0 && (
               <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
                 {live.events.slice(-20).map((ev) => (
-                  <StepEventRow key={`${ev.seq}-${ev.timestamp}`} ev={ev} />
+                  <StepEventRow
+                    key={`${ev.seq}-${ev.timestamp}`}
+                    ev={ev}
+                    settled={!live.running}
+                  />
                 ))}
               </div>
             )}

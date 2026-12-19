@@ -18,6 +18,8 @@ export type {
   AgentCheckpointDiffResult,
   AgentContextBadge,
   AgentLiveTurnState,
+  AgentModelOption,
+  AgentModelSelection,
   AgentPendingInteraction,
   AgentQueuedMessage,
   AgentSessionSummary,

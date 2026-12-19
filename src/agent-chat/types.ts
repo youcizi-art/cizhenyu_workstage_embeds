@@ -110,3 +110,27 @@ export interface AgentContextBadge {
   highlight?: boolean;
   onRemove?: () => void;
 }
+
+/** 与原生 Agent UI 对齐的模型 + 思考档位选择（由宿主工具提供目录与默认值） */
+export interface AgentModelOption {
+  provider: string;
+  model: string;
+  label: string;
+  /** 分组展示用供应商名（如「打折Token（66opc）」） */
+  groupLabel?: string;
+  /** 空数组表示该模型不提供思考档位控件 */
+  reasoningEfforts?: string[];
+  /** 工具 modelPolicy 推荐档（输入区选项后展示「推荐」） */
+  recommended?: boolean;
+  /** 策略不适配时禁用选择 */
+  disabled?: boolean;
+  /** 悬停完整说明（长模型名 / 不适配原因） */
+  title?: string;
+}
+
+export interface AgentModelSelection {
+  provider: string;
+  model: string;
+  /** off / high / max …；无思考能力时可为空串 */
+  reasoningEffort: string;
+}

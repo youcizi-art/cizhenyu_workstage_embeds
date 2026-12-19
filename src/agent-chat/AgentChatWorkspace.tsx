@@ -9,6 +9,8 @@ import type {
   AgentCheckpointDiffResult,
   AgentContextBadge,
   AgentLiveTurnState,
+  AgentModelOption,
+  AgentModelSelection,
   AgentQueuedMessage,
   AgentSessionSummary,
   AgentSlashCommand,
@@ -27,6 +29,9 @@ export interface AgentChatWorkspaceProps {
   queuedMessages?: AgentQueuedMessage[];
   contextBadges?: AgentContextBadge[];
   slashCommands?: AgentSlashCommand[];
+  modelOptions?: AgentModelOption[];
+  modelSelection?: AgentModelSelection | null;
+  onModelSelectionChange?: (next: AgentModelSelection) => void;
   welcomeTitle?: string;
   welcomeDescription?: string;
   quickPrompts?: string[];
@@ -79,6 +84,9 @@ export function AgentChatWorkspace({
   queuedMessages = [],
   contextBadges = [],
   slashCommands,
+  modelOptions,
+  modelSelection,
+  onModelSelectionChange,
   welcomeTitle,
   welcomeDescription,
   quickPrompts = [],
@@ -154,6 +162,9 @@ export function AgentChatWorkspace({
           uploadingAttachment={uploadingAttachment}
           queuedMessages={queuedMessages}
           slashCommands={slashCommands}
+          modelOptions={modelOptions}
+          modelSelection={modelSelection}
+          onModelSelectionChange={onModelSelectionChange}
           onChange={onPromptChange}
           onSubmit={onSubmitPrompt}
           onSteerNow={onSteerNow}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent } from 'react';
+import { Select, Tag, Tooltip } from 'antd';
 import { Sender } from '@ant-design/x';
 import {
   CornerDownRight,
@@ -14,11 +15,21 @@ import {
 } from 'lucide-react';
 import type {
   AgentContextBadge,
+  AgentModelOption,
+  AgentModelSelection,
   AgentQueuedMessage,
   AgentSlashCommand,
   AgentUploadedAttachment,
   AgentWorkspaceFileItem,
 } from './types';
+
+const EFFORT_LABELS: Record<string, string> = {
+  off: '关闭思考',
+  low: '轻度思考',
+  medium: '中度思考',
+  high: '深度思考',
+  max: '最强思考',
+};
 
 export const DEFAULT_SLASH_COMMANDS: AgentSlashCommand[] = [
   {
@@ -47,6 +58,10 @@ export interface AgentChatComposerProps {
   uploadingAttachment: boolean;
   queuedMessages?: AgentQueuedMessage[];
   slashCommands?: AgentSlashCommand[];
+  /** 模型目录（与原生 Agent UI 同源）；有值时显示模型/思考档位选择 */
+  modelOptions?: AgentModelOption[];
+  modelSelection?: AgentModelSelection | null;
+  onModelSelectionChange?: (next: AgentModelSelection) => void;
   onChange: (val: string) => void;
   /** 空闲时直接发送；运行中调用时按排队处理 */
   onSubmit: (val: string) => void;
@@ -76,6 +91,9 @@ export function AgentChatComposer({
   uploadingAttachment,
   queuedMessages = [],
   slashCommands = DEFAULT_SLASH_COMMANDS,
+  modelOptions = [],
+  modelSelection = null,
+  onModelSelectionChange,
   onChange,
   onSubmit,
   onSteerNow,
@@ -176,6 +194,76 @@ export function AgentChatComposer({
   const hasInput = Boolean(value.trim());
   const iconBtn =
     'inline-flex h-6 w-6 items-center justify-center rounded-full transition disabled:opacity-40';
+
+  const currentEfforts = useMemo(() => {
+    if (!modelSelection) return [] as string[];
+    const hit = modelOptions.find(
+      (o) => o.provider === modelSelection.provider && o.model === modelSelection.model,
+    );
+    return Array.isArray(hit?.reasoningEfforts) ? hit!.reasoningEfforts! : [];
+  }, [modelOptions, modelSelection]);
+
+  const modelSelectOptions = useMemo(() => {
+    const groups = new Map<string, AgentModelOption[]>();
+    for (const o of modelOptions) {
+      const g = o.groupLabel || o.provider;
+      const list = groups.get(g) || [];
+      list.push(o);
+      groups.set(g, list);
+    }
+    return [...groups.entries()].map(([groupLabel, items]) => ({
+      label: groupLabel,
+      options: items.map((o) => {
+        const value = `${o.provider}/${o.model}`;
+        return {
+          value,
+          disabled: Boolean(o.disabled),
+          title: o.title || o.label,
+          label: (
+            <span className="inline-flex max-w-full items-center gap-1">
+              <span className="truncate">{o.label}</span>
+              {o.recommended ? (
+                <Tag color="blue" className="m-0 shrink-0 !px-1 !text-[10px] !leading-[14px]">
+                  推荐
+                </Tag>
+              ) : null}
+            </span>
+          ),
+          rawLabel: o.label,
+          recommended: Boolean(o.recommended),
+        };
+      }),
+    }));
+  }, [modelOptions]);
+
+  const selectedModelOption = useMemo(() => {
+    if (!modelSelection) return null;
+    return (
+      modelOptions.find(
+        (o) => o.provider === modelSelection.provider && o.model === modelSelection.model,
+      ) || null
+    );
+  }, [modelOptions, modelSelection]);
+
+  const handleModelChange = (valueKey: string) => {
+    if (!onModelSelectionChange) return;
+    const [provider, ...rest] = valueKey.split('/');
+    const model = rest.join('/');
+    if (!provider || !model) return;
+    const hit = modelOptions.find((o) => o.provider === provider && o.model === model);
+    if (hit?.disabled) return;
+    const efforts = Array.isArray(hit?.reasoningEfforts) ? hit!.reasoningEfforts! : [];
+    const keep =
+      modelSelection?.reasoningEffort && efforts.includes(modelSelection.reasoningEffort)
+        ? modelSelection.reasoningEffort
+        : efforts[0] || '';
+    onModelSelectionChange({ provider, model, reasoningEffort: keep });
+  };
+
+  const handleEffortChange = (effort: string) => {
+    if (!onModelSelectionChange || !modelSelection) return;
+    onModelSelectionChange({ ...modelSelection, reasoningEffort: effort });
+  };
 
   return (
     <div
@@ -362,17 +450,95 @@ export function AgentChatComposer({
           }}
           footer={
             <div className="flex items-center justify-between gap-2 border-t border-zinc-200/80 pt-1.5">
-              <button
-                type="button"
-                title="上传文件或截图（也支持 Ctrl+V 直接粘贴截图 / 拖拽上传）"
-                disabled={uploadingAttachment || disabled || isStopping}
-                onClick={() => fileRef.current?.click()}
-                className={`${iconBtn} text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900`}
-              >
-                <Paperclip className="h-3.5 w-3.5" />
-              </button>
+              <div className="flex min-w-0 flex-1 items-center gap-0.5">
+                <button
+                  type="button"
+                  title="上传文件或截图（也支持 Ctrl+V 直接粘贴截图 / 拖拽上传）"
+                  disabled={uploadingAttachment || disabled || isStopping}
+                  onClick={() => fileRef.current?.click()}
+                  className={`${iconBtn} shrink-0 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900`}
+                >
+                  <Paperclip className="h-3.5 w-3.5" />
+                </button>
 
-              <div className="flex items-center gap-1">
+                {modelOptions.length > 0 && modelSelection && onModelSelectionChange && (
+                  <>
+                    <Select
+                      aria-label="选择模型"
+                      size="small"
+                      variant="borderless"
+                      disabled={disabled || isStopping || isRunning}
+                      value={`${modelSelection.provider}/${modelSelection.model}`}
+                      onChange={handleModelChange}
+                      options={modelSelectOptions}
+                      popupMatchSelectWidth={360}
+                      className="max-w-[220px] min-w-[120px] text-[11px] font-medium text-zinc-600 [&_.ant-select-selection-item]:!pr-5"
+                      optionLabelProp="label"
+                      optionRender={(option) => {
+                        const data = (option?.data || {}) as {
+                          title?: string;
+                          rawLabel?: string;
+                          recommended?: boolean;
+                        };
+                        const title = String(data.title || data.rawLabel || '');
+                        return (
+                          <Tooltip title={title} placement="right" mouseEnterDelay={0.25}>
+                            <div className="flex min-w-0 items-center justify-between gap-2 py-0.5">
+                              <span className="min-w-0 truncate text-[12px] text-zinc-800">
+                                {String(data.rawLabel || '')}
+                              </span>
+                              {data.recommended ? (
+                                <Tag
+                                  color="blue"
+                                  className="m-0 shrink-0 !px-1 !text-[10px] !leading-[14px]"
+                                >
+                                  推荐
+                                </Tag>
+                              ) : null}
+                            </div>
+                          </Tooltip>
+                        );
+                      }}
+                      labelRender={() => (
+                        <span className="inline-flex max-w-[200px] items-center gap-1">
+                          <span className="truncate">
+                            {selectedModelOption?.label || modelSelection.model}
+                          </span>
+                          {selectedModelOption?.recommended ? (
+                            <Tag
+                              color="blue"
+                              className="m-0 shrink-0 !px-1 !text-[10px] !leading-[14px]"
+                            >
+                              推荐
+                            </Tag>
+                          ) : null}
+                        </span>
+                      )}
+                    />
+                    {currentEfforts.length > 0 && (
+                      <Select
+                        aria-label="思考等级"
+                        size="small"
+                        variant="borderless"
+                        disabled={disabled || isStopping || isRunning}
+                        value={
+                          currentEfforts.includes(modelSelection.reasoningEffort)
+                            ? modelSelection.reasoningEffort
+                            : currentEfforts[0]
+                        }
+                        onChange={handleEffortChange}
+                        className="max-w-[110px] min-w-[88px] text-[11px] font-medium text-zinc-600"
+                        options={currentEfforts.map((eff) => ({
+                          value: eff,
+                          label: EFFORT_LABELS[eff] || eff,
+                        }))}
+                      />
+                    )}
+                  </>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1">
                 {isRunning && hasInput && onSteerNow && (
                   <button
                     type="button"
