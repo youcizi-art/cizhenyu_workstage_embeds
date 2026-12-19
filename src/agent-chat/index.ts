@@ -12,6 +12,13 @@ export {
   createAgentMediaUrlResolver,
   type CreateAgentMediaUrlResolverOptions,
 } from './resolveMediaUrl';
+export {
+  useAgentModelCatalog,
+  AGENT_MODELS_CHANGED_EVENT,
+  AGENT_MODELS_BROADCAST_CHANNEL,
+  type AgentModelCatalogFetchResult,
+  type UseAgentModelCatalogOptions,
+} from './useAgentModelCatalog';
 export type {
   AgentChatEvent,
   AgentChatMessage,
