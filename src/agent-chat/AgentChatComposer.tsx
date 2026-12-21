@@ -13,10 +13,12 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react';
+import { AgentPipelineModePicker } from './AgentPipelineModePicker';
 import type {
   AgentContextBadge,
   AgentModelOption,
   AgentModelSelection,
+  AgentPipelineMode,
   AgentQueuedMessage,
   AgentSlashCommand,
   AgentUploadedAttachment,
@@ -62,6 +64,12 @@ export interface AgentChatComposerProps {
   modelOptions?: AgentModelOption[];
   modelSelection?: AgentModelSelection | null;
   onModelSelectionChange?: (next: AgentModelSelection) => void;
+  /**
+   * 可选执行链路：传入 value + onChange 时在输入舱上方显示通用选择器。
+   * 默认不展示；业务门禁含义由宿主工具自行解释。
+   */
+  pipelineMode?: AgentPipelineMode;
+  onPipelineModeChange?: (next: AgentPipelineMode) => void;
   onChange: (val: string) => void;
   /** 空闲时直接发送；运行中调用时按排队处理 */
   onSubmit: (val: string) => void;
@@ -94,6 +102,8 @@ export function AgentChatComposer({
   modelOptions = [],
   modelSelection = null,
   onModelSelectionChange,
+  pipelineMode,
+  onPipelineModeChange,
   onChange,
   onSubmit,
   onSteerNow,
@@ -352,6 +362,16 @@ export function AgentChatComposer({
           ))}
         </div>
       )}
+
+      {pipelineMode != null && onPipelineModeChange ? (
+        <div className="mb-2 rounded-2xl border border-zinc-200/80 bg-white/70 px-3 py-2">
+          <AgentPipelineModePicker
+            value={pipelineMode}
+            onChange={onPipelineModeChange}
+            disabled={Boolean(disabled || isRunning || isStopping)}
+          />
+        </div>
+      ) : null}
 
       <div
         className={`wd-floating-sender rounded-2xl border bg-[#fafaf8] px-2 pt-2 pb-1 transition-all ${

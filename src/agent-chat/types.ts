@@ -134,3 +134,12 @@ export interface AgentModelSelection {
   /** off / high / max …；无思考能力时可为空串 */
   reasoningEffort: string;
 }
+
+/**
+ * 通用 Agent 回合执行链路（与具体业务门禁解耦）：
+ * - auto：默认，由 Agent 根据本回合提示词判定深浅
+ * - full：专业用户强制完整纪律
+ * - light：专业用户强制轻量（改完即停）
+ * 各 Page 工具自行把该值写入 prompt / 服务端契约；embeds 只提供选择 UI。
+ */
+export type AgentPipelineMode = 'auto' | 'full' | 'light';

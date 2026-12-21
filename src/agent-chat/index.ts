@@ -6,6 +6,12 @@ export {
   DEFAULT_SLASH_COMMANDS,
   type AgentChatComposerProps,
 } from './AgentChatComposer';
+export {
+  AgentPipelineModePicker,
+  agentPipelineModeHint,
+  normalizeAgentPipelineMode,
+  type AgentPipelineModePickerProps,
+} from './AgentPipelineModePicker';
 export { ChatMarkdown as AgentChatMarkdown, type ChatMarkdownProps as AgentChatMarkdownProps } from './AgentChatMarkdown';
 export { AgentLoadingOverlay, type AgentLoadingOverlayProps } from './AgentLoadingOverlay';
 export {
@@ -28,6 +34,7 @@ export type {
   AgentModelOption,
   AgentModelSelection,
   AgentPendingInteraction,
+  AgentPipelineMode,
   AgentQueuedMessage,
   AgentSessionSummary,
   AgentSlashCommand,

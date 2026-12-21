@@ -11,6 +11,7 @@ import type {
   AgentLiveTurnState,
   AgentModelOption,
   AgentModelSelection,
+  AgentPipelineMode,
   AgentQueuedMessage,
   AgentSessionSummary,
   AgentSlashCommand,
@@ -32,6 +33,9 @@ export interface AgentChatWorkspaceProps {
   modelOptions?: AgentModelOption[];
   modelSelection?: AgentModelSelection | null;
   onModelSelectionChange?: (next: AgentModelSelection) => void;
+  /** 可选执行链路（透传 Composer）；不传则不展示选择器 */
+  pipelineMode?: AgentPipelineMode;
+  onPipelineModeChange?: (next: AgentPipelineMode) => void;
   welcomeTitle?: string;
   welcomeDescription?: string;
   quickPrompts?: string[];
@@ -87,6 +91,8 @@ export function AgentChatWorkspace({
   modelOptions,
   modelSelection,
   onModelSelectionChange,
+  pipelineMode,
+  onPipelineModeChange,
   welcomeTitle,
   welcomeDescription,
   quickPrompts = [],
@@ -165,6 +171,8 @@ export function AgentChatWorkspace({
           modelOptions={modelOptions}
           modelSelection={modelSelection}
           onModelSelectionChange={onModelSelectionChange}
+          pipelineMode={pipelineMode}
+          onPipelineModeChange={onPipelineModeChange}
           onChange={onPromptChange}
           onSubmit={onSubmitPrompt}
           onSteerNow={onSteerNow}
