@@ -12,6 +12,13 @@ export {
   normalizeAgentPipelineMode,
   type AgentPipelineModePickerProps,
 } from './AgentPipelineModePicker';
+export {
+  AgentThinkingToggle,
+  isAgentThinkingOn,
+  resolveThinkingOffEffort,
+  resolveThinkingOnEffort,
+  type AgentThinkingToggleProps,
+} from './AgentThinkingToggle';
 export { ChatMarkdown as AgentChatMarkdown, type ChatMarkdownProps as AgentChatMarkdownProps } from './AgentChatMarkdown';
 export { AgentLoadingOverlay, type AgentLoadingOverlayProps } from './AgentLoadingOverlay';
 export {
@@ -40,4 +47,8 @@ export type {
   AgentSlashCommand,
   AgentUploadedAttachment,
   AgentWorkspaceFileItem,
+} from './types';
+export {
+  resolveAgentCheckpointRestoreId,
+  resolveAgentCheckpointDiffId,
 } from './types';

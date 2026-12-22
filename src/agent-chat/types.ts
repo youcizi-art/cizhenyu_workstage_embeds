@@ -33,9 +33,47 @@ export interface AgentChatMessage {
   error?: string | null;
   steps?: AgentChatEvent[];
   toolCalls?: string[];
+  /**
+   * 本轮开始前的工作区快照 ID（推荐回退目标 = 撤销本轮改动）。
+   * 由宿主在回合前 create；失败/取消轮次也应尽量保留。
+   */
+  checkpointBeforeId?: string | null;
+  /** 本轮成功结束后的工作区快照 ID（可选；用于查看本轮变更） */
+  checkpointAfterId?: string | null;
+  /**
+   * 不透明快照 ID（兼容字段）。
+   * 优先语义：回退用 before；若仅有此字段则按宿主约定解释。
+   * @deprecated 请优先写 checkpointBeforeId / checkpointAfterId
+   */
+  checkpointId?: string | null;
+  /** @deprecated 同 checkpointId，旧 Git short hash 时代字段 */
   checkpointHash?: string | null;
   estimatedTokens?: number;
   createdAt: string;
+}
+
+/** 解析「回退」按钮应使用的快照 ID：默认回到本轮开始前 */
+export function resolveAgentCheckpointRestoreId(
+  msg: Pick<AgentChatMessage, 'checkpointBeforeId' | 'checkpointId' | 'checkpointHash'>,
+): string | null {
+  const id = msg.checkpointBeforeId || msg.checkpointId || msg.checkpointHash || null;
+  return id ? String(id) : null;
+}
+
+/** 解析「查看变更」应使用的快照 ID：优先本轮结束后快照 */
+export function resolveAgentCheckpointDiffId(
+  msg: Pick<
+    AgentChatMessage,
+    'checkpointAfterId' | 'checkpointBeforeId' | 'checkpointId' | 'checkpointHash'
+  >,
+): string | null {
+  const id =
+    msg.checkpointAfterId ||
+    msg.checkpointBeforeId ||
+    msg.checkpointId ||
+    msg.checkpointHash ||
+    null;
+  return id ? String(id) : null;
 }
 
 export interface AgentSessionSummary {
@@ -96,12 +134,15 @@ export interface AgentWorkspaceFileItem {
 
 export interface AgentCheckpointDiffResult {
   ok: boolean;
+  /** 目标快照 ID（兼容旧字段名 hash） */
   hash: string;
+  id?: string;
   subject?: string;
   date?: string;
   stat?: string;
   files: Array<{ status: string; path: string }>;
   patch?: string;
+  fileCount?: number;
 }
 
 export interface AgentContextBadge {

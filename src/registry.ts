@@ -27,6 +27,12 @@ export const WORKBENCH_EMBEDS = [
     name: 'ModelPolicy',
     description: '工具模型准入契约与能力画像过滤器（配合 cizhenyu.tool.json 的 workbench.modelPolicy）',
   },
+  {
+    id: 'agent-checkpoint',
+    name: 'AgentCheckpoint',
+    description:
+      'Node 专用工作区文件快照（create/restore/diff；不依赖用户 Git；经 ./agent-checkpoint 子路径导出，勿进浏览器 bundle）',
+  },
 ] as const;
 
 export type WorkbenchEmbedId = (typeof WORKBENCH_EMBEDS)[number]['id'];

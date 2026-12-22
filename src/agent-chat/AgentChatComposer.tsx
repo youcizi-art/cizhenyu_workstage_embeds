@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { AgentPipelineModePicker } from './AgentPipelineModePicker';
+import { AgentThinkingToggle } from './AgentThinkingToggle';
 import type {
   AgentContextBadge,
   AgentModelOption,
@@ -24,14 +25,6 @@ import type {
   AgentUploadedAttachment,
   AgentWorkspaceFileItem,
 } from './types';
-
-const EFFORT_LABELS: Record<string, string> = {
-  off: '关闭思考',
-  low: '轻度思考',
-  medium: '中度思考',
-  high: '深度思考',
-  max: '最强思考',
-};
 
 export const DEFAULT_SLASH_COMMANDS: AgentSlashCommand[] = [
   {
@@ -65,7 +58,7 @@ export interface AgentChatComposerProps {
   modelSelection?: AgentModelSelection | null;
   onModelSelectionChange?: (next: AgentModelSelection) => void;
   /**
-   * 可选执行链路：传入 value + onChange 时在输入舱上方显示通用选择器。
+   * 可选执行链路：传入 value + onChange 时在输入舱上方以图标下拉显示（与模型/思考分离）。
    * 默认不展示；业务门禁含义由宿主工具自行解释。
    */
   pipelineMode?: AgentPipelineMode;
@@ -364,7 +357,7 @@ export function AgentChatComposer({
       )}
 
       {pipelineMode != null && onPipelineModeChange ? (
-        <div className="mb-2 rounded-2xl border border-zinc-200/80 bg-white/70 px-3 py-2">
+        <div className="mb-1 flex items-center px-0.5">
           <AgentPipelineModePicker
             value={pipelineMode}
             onChange={onPipelineModeChange}
@@ -374,12 +367,12 @@ export function AgentChatComposer({
       ) : null}
 
       <div
-        className={`wd-floating-sender rounded-2xl border bg-[#fafaf8] px-2 pt-2 pb-1 transition-all ${
+        className={`wd-floating-sender rounded-2xl border bg-[#fafaf8] px-1.5 pt-1.5 pb-0.5 transition-all ${
           focused ? 'border-zinc-400 bg-white ring-4 ring-zinc-900/5' : 'border-zinc-200'
         }`}
       >
         {(contextBadges.length > 0 || attachments.length > 0) && (
-          <div className="mb-2 flex flex-wrap items-center gap-1.5 px-2 pt-0.5">
+          <div className="mb-1 flex flex-wrap items-center gap-1.5 px-1.5 pt-0.5">
             {contextBadges.map((b) => (
               <span
                 key={b.key}
@@ -465,11 +458,11 @@ export function AgentChatComposer({
             footer: {
               paddingInlineStart: 0,
               paddingInlineEnd: 0,
-              paddingBlockEnd: 4,
+              paddingBlockEnd: 2,
             },
           }}
           footer={
-            <div className="flex items-center justify-between gap-2 border-t border-zinc-200/80 pt-1.5">
+            <div className="flex items-center justify-between gap-1.5 border-t border-zinc-200/70 pt-1">
               <div className="flex min-w-0 flex-1 items-center gap-0.5">
                 <button
                   type="button"
@@ -492,7 +485,7 @@ export function AgentChatComposer({
                       onChange={handleModelChange}
                       options={modelSelectOptions}
                       popupMatchSelectWidth={360}
-                      className="max-w-[220px] min-w-[120px] text-[11px] font-medium text-zinc-600 [&_.ant-select-selection-item]:!pr-5"
+                      className="max-w-[200px] min-w-[108px] text-[11px] font-medium text-zinc-600 [&_.ant-select-selection-item]:!pr-5"
                       optionLabelProp="label"
                       optionRender={(option) => {
                         const data = (option?.data || {}) as {
@@ -535,25 +528,18 @@ export function AgentChatComposer({
                         </span>
                       )}
                     />
-                    {currentEfforts.length > 0 && (
-                      <Select
-                        aria-label="思考等级"
-                        size="small"
-                        variant="borderless"
-                        disabled={disabled || isStopping || isRunning}
+                    {currentEfforts.length > 0 ? (
+                      <AgentThinkingToggle
                         value={
                           currentEfforts.includes(modelSelection.reasoningEffort)
                             ? modelSelection.reasoningEffort
                             : currentEfforts[0]
                         }
+                        efforts={currentEfforts}
+                        disabled={Boolean(disabled || isStopping || isRunning)}
                         onChange={handleEffortChange}
-                        className="max-w-[110px] min-w-[88px] text-[11px] font-medium text-zinc-600"
-                        options={currentEfforts.map((eff) => ({
-                          value: eff,
-                          label: EFFORT_LABELS[eff] || eff,
-                        }))}
                       />
-                    )}
+                    ) : null}
                   </>
                 )}
               </div>

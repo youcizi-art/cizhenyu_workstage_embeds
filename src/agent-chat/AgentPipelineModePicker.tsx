@@ -1,21 +1,30 @@
-import { Segmented, Tooltip } from 'antd';
+import { Dropdown, Tooltip } from 'antd';
+import { Check, GitBranch, Layers, Zap } from 'lucide-react';
 import type { AgentPipelineMode } from './types';
 
-const OPTIONS: Array<{ value: AgentPipelineMode; label: string; tip: string }> = [
+const OPTIONS: Array<{
+  value: AgentPipelineMode;
+  label: string;
+  tip: string;
+  Icon: typeof GitBranch;
+}> = [
   {
     value: 'auto',
     label: '自动',
     tip: '默认：由 Agent 根据本回合提示词判定完整或轻量执行深度',
+    Icon: GitBranch,
   },
   {
     value: 'full',
     label: '完整',
     tip: '强制完整执行纪律；适合大改、重建或交付前自检',
+    Icon: Layers,
   },
   {
     value: 'light',
     label: '轻量',
     tip: '强制轻量：只改目标、完成即停，禁止习惯性全套仪式',
+    Icon: Zap,
   },
 ];
 
@@ -37,47 +46,68 @@ export interface AgentPipelineModePickerProps {
   value: AgentPipelineMode;
   onChange: (next: AgentPipelineMode) => void;
   disabled?: boolean;
-  /** 显示「本回合：…」提示，默认 true */
+  /** @deprecated 现统一为图标下拉；保留字段以免破坏调用方 */
+  variant?: 'compact' | 'bar' | 'icon';
   showHint?: boolean;
   className?: string;
 }
 
+const iconBtnBase =
+  'inline-flex h-6 w-6 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-40';
+
 /**
- * 平台通用执行链路选择器：默认「自动」；完整/轻量仅作专业覆盖。
- * 不包含任何业务门禁文案——由各宿主工具自行解释 full/light。
+ * 平台通用执行链路：图标按钮，悬停提示「执行链路」，点击下拉选自动/完整/轻量。
  */
 export function AgentPipelineModePicker({
   value,
   onChange,
   disabled,
-  showHint = true,
   className = '',
 }: AgentPipelineModePickerProps) {
   const mode = normalizeAgentPipelineMode(value);
+  const current = OPTIONS.find((o) => o.value === mode) || OPTIONS[0];
+  const CurrentIcon = current.Icon;
+
   return (
-    <div
-      className={`flex flex-wrap items-center gap-2 ${className}`.trim()}
-      role="group"
-      aria-label="执行链路"
-    >
-      <span className="shrink-0 text-xs font-medium text-zinc-500">执行链路</span>
-      <Segmented
-        size="small"
-        disabled={disabled}
-        value={mode}
-        onChange={(v) => onChange(normalizeAgentPipelineMode(v))}
-        options={OPTIONS.map((o) => ({
-          value: o.value,
+    <Dropdown
+      trigger={['click']}
+      disabled={disabled}
+      placement="topLeft"
+      menu={{
+        selectable: true,
+        selectedKeys: [mode],
+        onClick: ({ key }) => onChange(normalizeAgentPipelineMode(key)),
+        items: OPTIONS.map((o) => ({
+          key: o.value,
           label: (
-            <Tooltip title={o.tip} placement="top">
-              <span className="inline-block px-0.5">{o.label}</span>
-            </Tooltip>
+            <div className="flex min-w-[168px] items-start gap-2 py-0.5">
+              <o.Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-medium text-zinc-800">{o.label}</span>
+                  {o.value === mode ? <Check className="h-3 w-3 shrink-0 text-zinc-900" /> : null}
+                </div>
+                <div className="mt-0.5 text-[10px] leading-snug text-zinc-400">{o.tip}</div>
+              </div>
+            </div>
           ),
-        }))}
-      />
-      {showHint ? (
-        <span className="text-xs text-zinc-400">本回合：{agentPipelineModeHint(mode)}</span>
-      ) : null}
-    </div>
+        })),
+      }}
+    >
+      <Tooltip title="执行链路" placement="top">
+        <button
+          type="button"
+          aria-label={`执行链路：${current.label}`}
+          disabled={disabled}
+          className={`${iconBtnBase} ${
+            mode === 'auto'
+              ? 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+              : 'bg-zinc-900/5 text-zinc-900 ring-1 ring-zinc-200 hover:bg-zinc-100'
+          } ${className}`.trim()}
+        >
+          <CurrentIcon className="h-3.5 w-3.5" />
+        </button>
+      </Tooltip>
+    </Dropdown>
   );
 }

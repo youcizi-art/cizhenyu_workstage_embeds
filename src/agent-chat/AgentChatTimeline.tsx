@@ -28,6 +28,10 @@ import type {
   AgentCheckpointDiffResult,
   AgentLiveTurnState,
 } from './types';
+import {
+  resolveAgentCheckpointDiffId,
+  resolveAgentCheckpointRestoreId,
+} from './types';
 
 export interface AgentChatTimelineProps {
   messages: AgentChatMessage[];
@@ -39,8 +43,9 @@ export interface AgentChatTimelineProps {
   contextWindowTokens?: number;
   restoringCheckpoint?: boolean;
   onPickQuickPrompt?: (text: string) => void;
-  onRestoreCheckpoint?: (hash: string) => void;
-  onInspectCheckpointDiff?: (hash: string) => Promise<AgentCheckpointDiffResult | null>;
+  /** 回退到指定工作区快照 ID（宿主实现；通常为 checkpointBeforeId） */
+  onRestoreCheckpoint?: (checkpointId: string) => void;
+  onInspectCheckpointDiff?: (checkpointId: string) => Promise<AgentCheckpointDiffResult | null>;
   onCompactSession?: () => void;
   onForkFromMessage?: (content: string) => void;
   onEditResendMessage?: (content: string) => void;
@@ -169,6 +174,12 @@ export function AgentChatTimeline({
     data: AgentCheckpointDiffResult | null;
     error: string | null;
   }>({ open: false, loading: false, hash: '', data: null, error: null });
+
+  const shortCheckpointLabel = (id: string) => {
+    const s = String(id || '');
+    if (s.length <= 14) return s;
+    return `${s.slice(0, 12)}…`;
+  };
   const [customInteractionText, setCustomInteractionText] = useState('');
 
   useEffect(() => {
@@ -374,10 +385,10 @@ export function AgentChatTimeline({
                     )}
                   </button>
 
-                  {msg.checkpointHash && onInspectCheckpointDiff && (
+                  {resolveAgentCheckpointDiffId(msg) && onInspectCheckpointDiff && (
                     <button
                       type="button"
-                      onClick={() => void handleOpenDiff(msg.checkpointHash!)}
+                      onClick={() => void handleOpenDiff(resolveAgentCheckpointDiffId(msg)!)}
                       className="inline-flex items-center gap-1 rounded-full border border-zinc-300/80 bg-white/80 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 transition hover:border-zinc-400 hover:bg-white"
                     >
                       <FileDiff className="h-3 w-3" />
@@ -385,13 +396,13 @@ export function AgentChatTimeline({
                     </button>
                   )}
 
-                  {msg.checkpointHash && onRestoreCheckpoint && (
+                  {resolveAgentCheckpointRestoreId(msg) && onRestoreCheckpoint && (
                     <Popconfirm
-                      title="回退到此版本快照？"
-                      description={`将工作区恢复至 #${msg.checkpointHash}（回退前会自动备份当前改动）。`}
+                      title="回退到本轮开始前？"
+                      description={`将工作区恢复至快照 ${shortCheckpointLabel(resolveAgentCheckpointRestoreId(msg)!)}（回退前会自动备份当前改动）。`}
                       okText="确认回退"
                       cancelText="取消"
-                      onConfirm={() => onRestoreCheckpoint(msg.checkpointHash!)}
+                      onConfirm={() => onRestoreCheckpoint(resolveAgentCheckpointRestoreId(msg)!)}
                     >
                       <button
                         type="button"
@@ -399,7 +410,7 @@ export function AgentChatTimeline({
                         className="inline-flex items-center gap-1 rounded-full border border-zinc-300/80 bg-white/80 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 transition hover:border-zinc-400 hover:bg-white disabled:opacity-40"
                       >
                         <History className="h-3 w-3" />
-                        <span>回退 #{msg.checkpointHash}</span>
+                        <span>回退</span>
                       </button>
                     </Popconfirm>
                   )}
@@ -605,7 +616,7 @@ export function AgentChatTimeline({
       {/* Checkpoint 变更 Diff 预览弹窗 */}
       <Modal
         open={diffModal.open}
-        title={`版本快照变更预览 #${diffModal.hash}`}
+        title={`工作区快照变更预览 · ${shortCheckpointLabel(diffModal.hash)}`}
         width={760}
         footer={null}
         onCancel={() => setDiffModal((prev) => ({ ...prev, open: false }))}
@@ -613,7 +624,7 @@ export function AgentChatTimeline({
         {diffModal.loading ? (
           <div className="flex items-center justify-center py-10 text-sm text-zinc-500">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            正在读取 Git 快照变更…
+            正在读取工作区快照变更…
           </div>
         ) : diffModal.error ? (
           <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{diffModal.error}</div>

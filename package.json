@@ -1,9 +1,9 @@
 {
   "name": "@cizhenyu/workbench-embeds",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
-  "description": "磁帧鱼工作台可嵌入组件：AuthStatusBar、ProjectSwitcher、ProjectSession、ModelPolicy 与通用 CLI Agent 会话组件套件",
+  "description": "磁帧鱼工作台可嵌入组件：AuthStatusBar、ProjectSwitcher、ProjectSession、ModelPolicy、CLI Agent 会话套件与 Node 工作区快照",
   "repository": {
     "type": "git",
     "url": "https://github.com/youcizi-art/cizhenyu_workstage_embeds.git"
@@ -16,6 +16,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./agent-chat": "./src/agent-chat/index.ts",
+    "./agent-checkpoint": "./src/agent-checkpoint/index.mjs",
     "./model-policy": "./src/model-policy/index.ts",
     "./auth.css": "./src/auth/auth.css",
     "./project.css": "./src/project/project.css",

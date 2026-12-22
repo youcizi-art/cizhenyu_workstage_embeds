@@ -57,8 +57,8 @@ export interface AgentChatWorkspaceProps {
   onSteerNow?: (val: string) => void;
   onRemoveQueued?: (id: string) => void;
   onCancelTurn: () => void;
-  onRestoreCheckpoint?: (hash: string) => void;
-  onInspectCheckpointDiff?: (hash: string) => Promise<AgentCheckpointDiffResult | null>;
+  onRestoreCheckpoint?: (checkpointId: string) => void;
+  onInspectCheckpointDiff?: (checkpointId: string) => Promise<AgentCheckpointDiffResult | null>;
   onCompactSession?: () => void;
   onForkFromMessage?: (content: string) => void;
   onRespondInteraction?: (interactionId: string, answer: string) => void;

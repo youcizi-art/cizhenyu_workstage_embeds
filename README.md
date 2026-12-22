@@ -8,6 +8,7 @@
 | :--- | :--- |
 | `@cizhenyu/workbench-embeds` | 轻量核心：`AuthStatusBar`、`ProjectSwitcher`、`WorkbenchChrome`、`createProjectSession`、`model-policy` 与 `agent-chat` 类型 |
 | `@cizhenyu/workbench-embeds/agent-chat` | 完整通用 CLI Agent 会话套件：`AgentChatWorkspace`、`AgentSessionSidebar`、`AgentChatTimeline`、`AgentChatComposer`、`AgentChatMarkdown` |
+| `@cizhenyu/workbench-embeds/agent-checkpoint` | **Node 专用**工作区文件快照：`createWorkspaceCheckpoint` / `restoreWorkspaceCheckpoint` / `getWorkspaceCheckpointDiff`（不依赖用户 Git；勿进浏览器 bundle） |
 | `@cizhenyu/workbench-embeds/model-policy` | 平台工具模型准入契约：`MODEL_POLICY_PRESETS`、`normalizeToolModelPolicy`、`evaluateModelForPolicy`、`filterModelsByPolicy` |
 | `@cizhenyu/workbench-embeds/auth.css` 等 | `auth.css` / `project.css` / `chrome.css` |
 
