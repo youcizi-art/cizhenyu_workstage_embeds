@@ -132,6 +132,17 @@ const { recommended, compatible, incompatible } = filterModelsByPolicy(
 );
 ```
 
+## 发布到下游（webdesign / Deploy 等）
+
+embeds 推送到 GitHub 后，下游 `package-lock.json` **不会**自动更新。请用根目录脚本一键完成：
+
+1. 双击 [`publish.bat`](./publish.bat)，或在本目录执行 `.\scripts\publish-and-sync.ps1`
+2. 步骤按需执行：embeds 无改动则跳过提交/push，直接 `sync:consumers`；下游 lock 无变更则跳过 push
+3. 用户再在 Deploy 里对工具点「更新」
+
+可选参数：`-Message "…"`、`-DryRun`、`-SkipConsumerPush`、`-Yes`（少确认，适合你已看过 diff）。  
+仅同步不推下游：`npm run sync:consumers`。新工具可写 `scripts/consumers.local.json`。
+
 ## 已登记组件
 
 见 `src/registry.ts`。
