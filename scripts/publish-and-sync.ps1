@@ -32,8 +32,18 @@ function Invoke-Native([string]$File, [string[]]$ArgList, [string]$Cwd) {
   $printable = "$File $($ArgList -join ' ')"
   Write-Host "  `$ ($Cwd) $printable" -ForegroundColor DarkGray
   if ($DryRun) { return $true }
-  $p = Start-Process -FilePath $File -ArgumentList $ArgList -WorkingDirectory $Cwd -NoNewWindow -Wait -PassThru
-  return ($p.ExitCode -eq 0)
+  # 勿用 Start-Process -ArgumentList：带空格的 -m 提交说明会被拆成多个 pathspec
+  $prevEa = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  $prevDir = Get-Location
+  try {
+    Set-Location -LiteralPath $Cwd
+    & $File @ArgList
+    return ($LASTEXITCODE -eq 0)
+  } finally {
+    Set-Location -LiteralPath $prevDir
+    $ErrorActionPreference = $prevEa
+  }
 }
 
 function Get-GitOutput([string]$Cwd, [string[]]$GitArgs) {
