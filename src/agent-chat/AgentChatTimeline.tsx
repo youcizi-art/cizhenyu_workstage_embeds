@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Popconfirm } from 'antd';
+import { Dropdown, Input, Modal, Popconfirm, Popover, Tooltip } from 'antd';
 import {
   AlertCircle,
   Bot,
@@ -10,12 +10,15 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  Crosshair,
   FileDiff,
   GitBranch,
   History,
+  ListTodo,
   Loader2,
   Minimize2,
   Pencil,
+  Shield,
   ShieldAlert,
   Sparkles,
   User,
@@ -27,11 +30,23 @@ import type {
   AgentChatMessage,
   AgentCheckpointDiffResult,
   AgentLiveTurnState,
+  AgentPermissionPreset,
+  AgentSessionCommandRequest,
 } from './types';
 import {
   resolveAgentCheckpointDiffId,
   resolveAgentCheckpointRestoreId,
 } from './types';
+
+const PERMISSION_PRESET_OPTIONS: Array<{
+  key: AgentPermissionPreset;
+  label: string;
+  description: string;
+}> = [
+  { key: 'read-only', label: '仅可查看', description: '只读，不修改工作区' },
+  { key: 'workspace-write', label: '工作区内修改', description: '可写工作区，敏感操作需审批' },
+  { key: 'danger-full-access', label: '完全权限', description: '全权限写入，跳过审批' },
+];
 
 export interface AgentChatTimelineProps {
   messages: AgentChatMessage[];
@@ -39,14 +54,16 @@ export interface AgentChatTimelineProps {
   welcomeTitle?: string;
   welcomeDescription?: string;
   quickPrompts?: string[];
-  /** 估算上下文窗口上限（用于顶部 Token 水位提示，默认 128000） */
-  contextWindowTokens?: number;
   restoringCheckpoint?: boolean;
+  sessionCommandsBusy?: boolean;
   onPickQuickPrompt?: (text: string) => void;
   /** 回退到指定工作区快照 ID（宿主实现；通常为 checkpointBeforeId） */
   onRestoreCheckpoint?: (checkpointId: string) => void;
   onInspectCheckpointDiff?: (checkpointId: string) => Promise<AgentCheckpointDiffResult | null>;
+  /** @deprecated 请改用 onSessionCommand({ kind: 'compact' }) */
   onCompactSession?: () => void;
+  /** 顶部会话命令（compact / goal / plan / permission）；宿主接 DSH commands.execute 或降级 prompt */
+  onSessionCommand?: (req: AgentSessionCommandRequest) => void | Promise<void>;
   onForkFromMessage?: (content: string) => void;
   onEditResendMessage?: (content: string) => void;
   onRespondInteraction?: (interactionId: string, answer: string) => void;
@@ -61,25 +78,6 @@ function formatElapsed(sec: number): string {
   const m = Math.floor(s / 60);
   const rem = s % 60;
   return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
-}
-
-function estimateMessageTokens(messages: AgentChatMessage[]): number {
-  let chars = 0;
-  for (const m of messages) {
-    chars += (m.content || '').length;
-    if (Array.isArray(m.steps)) {
-      for (const s of m.steps) {
-        chars += (s.title || '').length + Math.min(400, (s.detail || '').length);
-      }
-    }
-  }
-  // 中英混排按约 2.6 字符 / token 估算
-  return Math.round(chars / 2.6);
-}
-
-function formatTokenShort(n: number): string {
-  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
-  return String(n);
 }
 
 /** 可展开的单步执行记录（支持查看完整工具入参/出参详情） */
@@ -141,7 +139,7 @@ function StepEventRow({ ev, settled = false }: { ev: AgentChatEvent; settled?: b
  * 平台通用 CLI Agent 对话过程流：
  * - 实时增量流式正文与思维链展示；
  * - 工具调用入参/出参可点击展开；
- * - 上下文 Token 水位提示 + 一键 /compact 压缩；
+ * - 顶部会话命令图标（压缩 / 目标 / 计划 / 权限，对齐原生 DSH）；
  * - 运行中内联审批 / 提问卡片；
  * - 历史消息编辑重发 / 分叉新会话 / 一键复制；
  * - Checkpoint 变更 Diff 预览与秒级回退。
@@ -152,12 +150,13 @@ export function AgentChatTimeline({
   welcomeTitle = 'AI Agent 协作工作台',
   welcomeDescription = '发送指令后，底层 CLI Agent 将按项目规范执行工具调用并实时同步进展。',
   quickPrompts = [],
-  contextWindowTokens = 128000,
   restoringCheckpoint = false,
+  sessionCommandsBusy = false,
   onPickQuickPrompt,
   onRestoreCheckpoint,
   onInspectCheckpointDiff,
   onCompactSession,
+  onSessionCommand,
   onForkFromMessage,
   onEditResendMessage,
   onRespondInteraction,
@@ -167,6 +166,8 @@ export function AgentChatTimeline({
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [goalOpen, setGoalOpen] = useState(false);
+  const [goalDraft, setGoalDraft] = useState('');
   const [diffModal, setDiffModal] = useState<{
     open: boolean;
     loading: boolean;
@@ -192,9 +193,6 @@ export function AgentChatTimeline({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages.length, live.events.length, live.running, live.phaseText, live.streamingText]);
-
-  const estimatedTokens = useMemo(() => estimateMessageTokens(messages), [messages]);
-  const usageRatio = Math.min(1, estimatedTokens / Math.max(1, contextWindowTokens));
 
   const thinkingEvents = useMemo(
     () => live.events.filter((ev) => ev.kind === 'thinking' && ev.detail),
@@ -256,41 +254,145 @@ export function AgentChatTimeline({
     }
   };
 
+  const commandsLocked = live.running || sessionCommandsBusy;
+  const showSessionToolbar = Boolean(onSessionCommand || onCompactSession);
+  const iconBtnClass =
+    'inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white/80 text-zinc-600 transition hover:border-zinc-300 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40';
+
+  const runSessionCommand = async (req: AgentSessionCommandRequest) => {
+    if (onSessionCommand) {
+      await onSessionCommand(req);
+      return;
+    }
+    if (req.kind === 'compact' && onCompactSession) {
+      onCompactSession();
+    }
+  };
+
+  const submitGoal = async () => {
+    const text = goalDraft.trim();
+    if (!text || commandsLocked) return;
+    setGoalOpen(false);
+    setGoalDraft('');
+    await runSessionCommand({ kind: 'goal', goalText: text });
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* 顶部上下文水位条（有历史对话时显示，支持一键 /compact 压缩） */}
-      {messages.length > 0 && (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-900/5 bg-white/40 px-5 py-1.5 text-[11px] text-zinc-500">
-          <div className="flex items-center gap-2">
-            <span>上下文估算</span>
-            <div className="h-1.5 w-20 overflow-hidden rounded-full bg-zinc-200/80">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  usageRatio > 0.75
-                    ? 'bg-red-500'
-                    : usageRatio > 0.45
-                      ? 'bg-amber-500'
-                      : 'bg-zinc-700'
-                }`}
-                style={{ width: `${Math.max(4, Math.round(usageRatio * 100))}%` }}
-              />
-            </div>
-            <span className="font-mono text-zinc-600">
-              ~{formatTokenShort(estimatedTokens)} / {formatTokenShort(contextWindowTokens)}
-            </span>
-          </div>
-          {onCompactSession && (
+      {/* 顶部会话命令（对齐原生 DSH：仅图标 + tooltip；去掉不准的上下文估算） */}
+      {showSessionToolbar && (
+        <div className="flex shrink-0 items-center justify-end gap-1.5 border-b border-zinc-900/5 bg-white/40 px-5 py-1.5">
+          <Tooltip title="压缩上下文 (/compact)">
             <button
               type="button"
-              disabled={live.running}
-              title="压缩当前会话上下文，释放长对话窗口空间"
-              onClick={onCompactSession}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-zinc-200 bg-white/80 px-2 py-0.5 text-[11px] font-medium text-zinc-600 transition hover:border-zinc-300 hover:text-zinc-900 disabled:opacity-40"
+              disabled={commandsLocked || messages.length === 0}
+              aria-label="压缩上下文"
+              className={iconBtnClass}
+              onClick={() => void runSessionCommand({ kind: 'compact' })}
             >
-              <Minimize2 className="h-3 w-3" />
-              <span>压缩上下文 (/compact)</span>
+              <Minimize2 className="h-3.5 w-3.5" />
             </button>
-          )}
+          </Tooltip>
+
+          <Popover
+            trigger="click"
+            open={goalOpen}
+            onOpenChange={(open) => {
+              if (commandsLocked) return;
+              setGoalOpen(open);
+              if (!open) setGoalDraft('');
+            }}
+            placement="bottomRight"
+            content={
+              <div className="w-72 space-y-2">
+                <div className="text-xs font-medium text-zinc-800">设置会话目标 (/goal)</div>
+                <Input.TextArea
+                  value={goalDraft}
+                  onChange={(e) => setGoalDraft(e.target.value)}
+                  rows={3}
+                  placeholder="描述本会话要持续完成的目标…"
+                  onPressEnter={(e) => {
+                    if (!e.shiftKey) {
+                      e.preventDefault();
+                      void submitGoal();
+                    }
+                  }}
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    className="rounded-lg px-2.5 py-1 text-xs text-zinc-500 hover:bg-zinc-100"
+                    onClick={() => {
+                      setGoalOpen(false);
+                      setGoalDraft('');
+                    }}
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!goalDraft.trim() || commandsLocked}
+                    className="rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white disabled:opacity-40"
+                    onClick={() => void submitGoal()}
+                  >
+                    确认
+                  </button>
+                </div>
+              </div>
+            }
+          >
+            <Tooltip title="目标 (/goal)">
+              <button
+                type="button"
+                disabled={commandsLocked}
+                aria-label="目标"
+                className={iconBtnClass}
+              >
+                <Crosshair className="h-3.5 w-3.5" />
+              </button>
+            </Tooltip>
+          </Popover>
+
+          <Tooltip title="计划模式 (/plan)">
+            <button
+              type="button"
+              disabled={commandsLocked}
+              aria-label="计划"
+              className={iconBtnClass}
+              onClick={() => void runSessionCommand({ kind: 'plan' })}
+            >
+              <ListTodo className="h-3.5 w-3.5" />
+            </button>
+          </Tooltip>
+
+          <Dropdown
+            trigger={['click']}
+            disabled={commandsLocked}
+            menu={{
+              items: PERMISSION_PRESET_OPTIONS.map((opt) => ({
+                key: opt.key,
+                label: (
+                  <div className="py-0.5">
+                    <div className="text-xs font-medium text-zinc-800">{opt.label}</div>
+                    <div className="text-[11px] text-zinc-500">{opt.description}</div>
+                  </div>
+                ),
+                onClick: () =>
+                  void runSessionCommand({ kind: 'permission', permissionPreset: opt.key }),
+              })),
+            }}
+          >
+            <Tooltip title="权限 (/permission)">
+              <button
+                type="button"
+                disabled={commandsLocked}
+                aria-label="权限"
+                className={iconBtnClass}
+              >
+                <Shield className="h-3.5 w-3.5" />
+              </button>
+            </Tooltip>
+          </Dropdown>
         </div>
       )}
 

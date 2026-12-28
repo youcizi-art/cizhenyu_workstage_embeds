@@ -13,6 +13,7 @@ import type {
   AgentModelSelection,
   AgentPipelineMode,
   AgentQueuedMessage,
+  AgentSessionCommandRequest,
   AgentSessionSummary,
   AgentSlashCommand,
   AgentUploadedAttachment,
@@ -44,6 +45,8 @@ export interface AgentChatWorkspaceProps {
   deletingSessionId?: string | null;
   loadingWorkspace?: boolean;
   loadingSession?: boolean;
+  /** 顶部会话命令执行中（禁用图标） */
+  sessionCommandsBusy?: boolean;
   /** 可选右侧业务分栏（由各 Page 工具自行挂载，embeds 不内置业务能力） */
   rightPane?: ReactNode;
   rightPaneOpen?: boolean;
@@ -59,7 +62,10 @@ export interface AgentChatWorkspaceProps {
   onCancelTurn: () => void;
   onRestoreCheckpoint?: (checkpointId: string) => void;
   onInspectCheckpointDiff?: (checkpointId: string) => Promise<AgentCheckpointDiffResult | null>;
+  /** @deprecated 请改用 onSessionCommand */
   onCompactSession?: () => void;
+  /** 顶部会话命令（compact / goal / plan / permission） */
+  onSessionCommand?: (req: AgentSessionCommandRequest) => void | Promise<void>;
   onForkFromMessage?: (content: string) => void;
   onRespondInteraction?: (interactionId: string, answer: string) => void;
   onUploadAttachment: (file: File) => Promise<void>;
@@ -74,7 +80,7 @@ export interface AgentChatWorkspaceProps {
 /**
  * 磁帧鱼平台通用 CLI Agent 协作工作台：
  * - 左侧：可折叠历史会话栏（搜索、新建、原地重命名、同步删除）；
- * - 中部：实时流式对话与可展开工具链 + 上下文水位/压缩 + Checkpoint Diff/回退 + 排队/插话/粘贴截图/@文件输入舱；
+ * - 中部：实时流式对话与可展开工具链 + 会话命令图标 + Checkpoint Diff/回退 + 排队/插话/粘贴截图/@文件输入舱；
  * - 右侧：开放业务插件插槽（各工具自行传入；点选改页等业务能力不进 embeds）。
  */
 export function AgentChatWorkspace({
@@ -101,6 +107,7 @@ export function AgentChatWorkspace({
   deletingSessionId = null,
   loadingWorkspace = false,
   loadingSession = false,
+  sessionCommandsBusy = false,
   rightPane,
   rightPaneOpen = false,
   defaultChatPaneSize = 42,
@@ -116,6 +123,7 @@ export function AgentChatWorkspace({
   onRestoreCheckpoint,
   onInspectCheckpointDiff,
   onCompactSession,
+  onSessionCommand,
   onForkFromMessage,
   onRespondInteraction,
   onUploadAttachment,
@@ -148,10 +156,12 @@ export function AgentChatWorkspace({
           welcomeDescription={welcomeDescription}
           quickPrompts={quickPrompts}
           restoringCheckpoint={restoringCheckpoint}
+          sessionCommandsBusy={sessionCommandsBusy}
           onPickQuickPrompt={onPromptChange}
           onRestoreCheckpoint={onRestoreCheckpoint}
           onInspectCheckpointDiff={onInspectCheckpointDiff}
           onCompactSession={onCompactSession}
+          onSessionCommand={onSessionCommand}
           onForkFromMessage={onForkFromMessage}
           onEditResendMessage={onPromptChange}
           onRespondInteraction={onRespondInteraction}

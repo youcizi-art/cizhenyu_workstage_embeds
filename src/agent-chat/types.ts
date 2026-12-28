@@ -127,6 +127,20 @@ export interface AgentSlashCommand {
   promptTemplate: string;
 }
 
+/** 会话顶部工具条：与原生 DSH `/compact` `/goal` `/plan` `/permission` 对齐 */
+export type AgentSessionCommandKind = 'compact' | 'goal' | 'plan' | 'permission';
+
+/** 与 DSH 原生 Web 权限预设键一致（不含实验 Auto） */
+export type AgentPermissionPreset = 'read-only' | 'workspace-write' | 'danger-full-access';
+
+export interface AgentSessionCommandRequest {
+  kind: AgentSessionCommandKind;
+  /** kind=goal 时的目标文本 */
+  goalText?: string;
+  /** kind=permission 时的预设 */
+  permissionPreset?: AgentPermissionPreset;
+}
+
 export interface AgentWorkspaceFileItem {
   path: string;
   size?: number;
